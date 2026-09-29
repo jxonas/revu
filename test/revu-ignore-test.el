@@ -37,6 +37,19 @@
                          #'string<)
                    '("gen.txt" "sub/x.lock" "untracked.lock" "vendor/a/b.c")))))
 
+(ert-deftest revu-ignore-leaves-the-index-alone-under-a-buffer-environment ()
+  "Matching never writes the repository\\='s index.
+Not even from a buffer with its own `process-environment', as envrc
+leaves every buffer of a project."
+  (revu-fixture-in-repo root
+    (revu-ignore-test--ignore root "alpha.txt")
+    (let ((index (revu-fixture-git-output root "ls-files" "-s")))
+      (with-temp-buffer
+        (setq-local process-environment (copy-sequence process-environment))
+        (should (equal (revu-diff-ignored-paths root '("alpha.txt" "beta.txt"))
+                       '("alpha.txt"))))
+      (should (equal (revu-fixture-git-output root "ls-files" "-s") index)))))
+
 (ert-deftest revu-ignore-matches-nothing-without-an-ignore-list ()
   "Without `.review/ignore' no path is Ignored, and git is not asked."
   (revu-fixture-in-repo root

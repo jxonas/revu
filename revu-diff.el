@@ -88,18 +88,28 @@ still gets the unified diff this parser reads.")
 
 (defun revu-diff--call (root arguments &optional input)
   "Run git with ARGUMENTS in ROOT, with INPUT as its standard input.
-Return a cons of the exit status and the output."
-  (with-temp-buffer
-    (let* ((default-directory (file-name-as-directory root))
-           (arguments (append '("--no-pager") revu-diff--git-configuration
-                              arguments))
-           (status (if input
-                       (progn
-                         (insert input)
-                         (apply #'call-process-region (point-min) (point-max)
-                                "git" t t nil arguments))
-                     (apply #'call-process "git" nil t nil arguments))))
-      (cons status (buffer-string)))))
+Return a cons of the exit status and the output.  Git is the one the
+caller\\='s variable `exec-path' finds, run in the caller\\='s
+`process-environment'."
+  ;; envrc gives each buffer its own of both, and the temporary buffer
+  ;; would see the global ones: a throwaway `GIT_INDEX_FILE' bound by the
+  ;; caller would not reach git, and the index written would be the
+  ;; repository's own.
+  (let ((caller-environment process-environment)
+        (caller-path exec-path))
+    (with-temp-buffer
+      (let* ((process-environment caller-environment)
+             (exec-path caller-path)
+             (default-directory (file-name-as-directory root))
+             (arguments (append '("--no-pager") revu-diff--git-configuration
+                                arguments))
+             (status (if input
+                         (progn
+                           (insert input)
+                           (apply #'call-process-region (point-min) (point-max)
+                                  "git" t t nil arguments))
+                       (apply #'call-process "git" nil t nil arguments))))
+        (cons status (buffer-string))))))
 
 (defun revu-diff--git (root &rest arguments)
   "Run git with ARGUMENTS in ROOT and return its output.
