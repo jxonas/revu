@@ -449,10 +449,13 @@ REVIEWED is (READ TOTAL STALE) over the hunks of the whole Source, and
 for a plain file -- which has no hunks to divide it -- the one word its
 Reviewed state is: `reviewed', `stale' or `unreviewed'.
 
+IGNORED is (HIDDEN . ANNOTATED): how many Ignored paths the buffer
+hides, and how many of those carry Annotations.  Nil while it hides none.
+
 Everything here is decided before the render is called: this file draws a
 header and derives none of it, exactly as it draws a Reviewed glyph
 `revu-reviewed.el' decided."
-  name scratch source narrowing kinds answered orphaned reviewed)
+  name scratch source narrowing kinds answered orphaned reviewed ignored)
 
 (defconst revu-render--header-label-width 10
   "Columns a header label is padded to, colon included.
@@ -523,6 +526,17 @@ hunks to count."
         ('stale (propertize "stale" 'font-lock-face 'warning))
         (word (symbol-name word))))))
 
+(defun revu-render--header-ignored (header)
+  "Return the value the Ignored line of HEADER carries.
+The Annotations are counted because they are what hiding a path must not
+lose sight of: they are still in the Review, and in its Export, but no
+longer on screen."
+  (pcase-let ((`(,hidden . ,annotated) (revu-header-ignored header)))
+    (concat (format "%d %s hidden" hidden (revu-render--plural hidden "path"))
+            (when (> annotated 0)
+              (concat ", " (propertize (format "%d with Annotations" annotated)
+                                       'font-lock-face 'warning))))))
+
 (defun revu-render-header (header placements)
   "Insert HEADER as the section that opens the buffer, with PLACEMENTS under it.
 PLACEMENTS are the Annotations on the Review as a whole: what the
@@ -546,6 +560,9 @@ on."
              "Annotations" (revu-render--header-annotations header)))
     (insert (revu-render--header-line
              "Reviewed" (revu-render--header-reviewed header)))
+    (when (revu-header-ignored header)
+      (insert (revu-render--header-line
+               "Ignored" (revu-render--header-ignored header))))
     (dolist (placement placements)
       (revu-render-annotation placement)))
   (insert "\n"))
@@ -557,6 +574,12 @@ rendered with; that pair is its identity across a render, which is how a
 command finds again what it acted on once the buffer has been built anew.
 Built here, in one place, so nothing can name a hunk two ways."
   (cons path (revu-diff-hunk-header hunk)))
+
+(defun revu-render-value-path (value)
+  "Return the path of the file or hunk section whose value is VALUE.
+A file section\\='s value is its path, and a hunk\\='s is what
+`revu-render-hunk-value' made it."
+  (if (consp value) (car value) value))
 
 (declare-function evil-visual-state-p "ext:evil-states" ())
 (declare-function evil-exit-visual-state "ext:evil-states" (&optional buffer message))

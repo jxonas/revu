@@ -147,8 +147,11 @@ make it ask the question of every hunk there is."
   (let ((files (revu-render-cost-test--files)))
     (garbage-collect)
     (revu-render-cost-test-in-review root files
+      ;; A hundred Ignored paths, so the header has hidden paths to count.
+      (revu-fixture-write-file root ".review/ignore" "src/file-1*\n")
       ;; The first render warms what the buffer memoises -- the Revision
-      ;; git is asked about once -- so neither figure is paying for it.
+      ;; git is asked about once, and the Ignored paths -- so neither
+      ;; figure is paying for it.
       (revu-render)
       ;; One hunk marked, which is what takes the Reviewed figure off the
       ;; path an unmarked Review is answered by counting alone.
@@ -167,7 +170,13 @@ make it ask the question of every hunk there is."
                           (revu-reviewed-keep-p review files)
                           (revu-reviewed-state-p review files)))))
              (header (revu-render-cost-test--seconds
-                      (lambda () (revu--header review nil)))))
+                      (lambda ()
+                        (revu--header review nil
+                                      (revu-ignore-hidden-paths
+                                       (revu-review-source review) root))))))
+        (should (= (length (revu-ignore-hidden-paths (revu-review-source review)
+                                                     root))
+                   100))
         (should (< header (* revu-render-cost-test-header-share drawing)))))))
 
 (ert-deftest revu-render-gives-a-section-positions-that-cannot-outlive-it ()

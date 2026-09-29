@@ -86,15 +86,19 @@ still gets the unified diff this parser reads.")
   '("--no-color" "--no-ext-diff" "--unified=3")
   "Options every `git diff' revu runs carries.")
 
-(defun revu-diff--call (root arguments)
-  "Run git with ARGUMENTS in ROOT.
+(defun revu-diff--call (root arguments &optional input)
+  "Run git with ARGUMENTS in ROOT, with INPUT as its standard input.
 Return a cons of the exit status and the output."
   (with-temp-buffer
     (let* ((default-directory (file-name-as-directory root))
-           (status (apply #'call-process "git" nil t nil
-                          (append '("--no-pager")
-                                  revu-diff--git-configuration
-                                  arguments))))
+           (arguments (append '("--no-pager") revu-diff--git-configuration
+                              arguments))
+           (status (if input
+                       (progn
+                         (insert input)
+                         (apply #'call-process-region (point-min) (point-max)
+                                "git" t t nil arguments))
+                     (apply #'call-process "git" nil t nil arguments))))
       (cons status (buffer-string)))))
 
 (defun revu-diff--git (root &rest arguments)
@@ -267,6 +271,57 @@ PATH is the Target's recorded path, which a later rename never rewrites."
                                                            path)))))
     (when (eq (car result) 0)
       (cdr result))))
+
+;;;; Ignored paths
+
+(defconst revu-diff-ignore-file ".review/ignore"
+  "The repository\\='s list of paths not worth reading, relative to its root.
+It is legu\\='s ignore list, in gitignore syntax.")
+
+(defun revu-diff-ignored-paths (root paths)
+  "Return those of PATHS that the ignore list of the worktree at ROOT matches.
+The list is `revu-diff-ignore-file' as the worktree holds it, whatever
+Revisions the Source is between.  Nil when there is no list, or ROOT is
+in no repository.
+
+git does the matching, as legu does with `git ls-files -i
+--exclude-from', so a pattern means here exactly what it means there.
+`ls-files' only matches what an index holds, and PATHS may name a file
+git does not track or one the worktree no longer has, so every one of
+them is put in a throwaway index of its own first.  The index points
+each path at the empty blob without writing it: `--info-only' records
+names, and names are all the matching reads."
+  (let ((list (expand-file-name revu-diff-ignore-file root))
+        (index (make-temp-name
+                (expand-file-name "revu-ignore-index-" temporary-file-directory))))
+    (when (and paths (file-regular-p list))
+      (unwind-protect
+          (let* ((process-environment (cons (concat "GIT_INDEX_FILE=" index)
+                                            process-environment))
+                 ;; Each call answers nil when git fails, and a failure
+                 ;; anywhere -- no repository, say -- hides nothing.
+                 (output (lambda (arguments &optional input)
+                           (let ((result (revu-diff--call root arguments input)))
+                             (when (eq (car result) 0)
+                               (cdr result)))))
+                 (empty (funcall output (list "hash-object" "-t" "blob"
+                                              null-device))))
+            (when (and empty
+                       (funcall output
+                                (list "update-index" "--add" "--info-only"
+                                      "-z" "--index-info")
+                                (mapconcat (lambda (path)
+                                             (format "100644 %s\t%s\0"
+                                                     (string-trim empty) path))
+                                           paths "")))
+              (split-string (or (funcall output
+                                         (list "ls-files" "-z" "-i" "-c"
+                                               (concat "--exclude-from=" list)))
+                                "")
+                            "\0" t)))
+        (dolist (file (list index (concat index ".lock")))
+          (when (file-exists-p file)
+            (delete-file file)))))))
 
 ;;;; Path resolution
 

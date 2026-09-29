@@ -48,10 +48,10 @@
 ;; waiting on a module nobody here controls.
 ;;
 ;; `revu-dispatch' is the complete palette, and the only way to reach
-;; three commands: `revu-force-write', which throws away what an agent
-;; wrote, and the two render filters, which are rare enough that a direct
-;; key would cost more than it pays.  Reaching them through the transient
-;; is the friction those three are meant to have.
+;; four commands: `revu-force-write', which throws away what an agent
+;; wrote, and the three render filters, which are rare enough that a
+;; direct key would cost more than it pays.  Reaching them through the
+;; transient is the friction those four are meant to have.
 
 ;;; Code:
 
@@ -60,6 +60,7 @@
 (require 'transient)
 (require 'revu-annotate)
 (require 'revu-export)
+(require 'revu-ignore)
 (require 'revu-record)
 (require 'revu-render)
 (require 'revu-reviewed)
@@ -230,7 +231,7 @@ same for magit's own buffers, and only for those."
 (transient-define-prefix revu-dispatch ()
   "Every command a Review is driven by, and every way to start another.
 Some live here and nowhere else: writing over what an agent wrote is
-meant to take a deliberate detour, and the two render filters are asked
+meant to take a deliberate detour, and the three render filters are asked
 for seldom enough that a key of their own would cost more than it pays
 \(ADR-0010).  The rest are here because a palette that lists only what
 the reviewer already knows the key for is not a palette."
@@ -246,7 +247,8 @@ the reviewer already knows the key for is not a palette."
    ["Reviewed"
     ("r" "toggle the mark" revu-reviewed-toggle)
     ("H" "hide what is reviewed" revu-reviewed-toggle-hide-reviewed)
-    ("o" "only what is annotated" revu-reviewed-toggle-annotated-only)]]
+    ("o" "only what is annotated" revu-reviewed-toggle-annotated-only)
+    ("i" "hide what is ignored" revu-ignore-toggle)]]
   [["Sidecar"
     ("g" "reload" revu-reload)
     ("p" "hand over its path" revu-sidecar-path)

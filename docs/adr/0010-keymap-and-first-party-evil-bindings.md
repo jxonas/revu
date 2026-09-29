@@ -66,3 +66,11 @@ one: the fault is the interaction itself, and no test with evil absent can
 reach it. It is required by `revu-evil-test.el` and by nothing else, so the
 package still loads with evil absent and `revu-mode-map` is still built the
 way a vanilla Emacs builds it.
+
+## Amendment: hiding Ignored paths is a third palette-only filter
+
+Hiding the Ignored paths `.review/ignore` names is a render filter like
+the other two, and it is asked for about as seldom: it is on by default,
+and turned off to look at a lockfile, not to review with. So it lives in
+the palette on `i` and has no key in either map, for the reason the other
+two have none.

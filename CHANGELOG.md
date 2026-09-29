@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A Review of a diff hides the paths the repository's `.review/ignore`
+  matches, legu's ignore list in gitignore syntax. The header counts the
+  hidden paths and the ones among them with Annotations, `i` in the
+  palette shows them again, and `revu-hide-ignored` turns the default off.
+  The Sidecar and the Export still hold every path.
+
 ### Fixed
 
 - A malformed Sidecar is refused with the right line and column on

@@ -289,6 +289,7 @@ motions, which have always moved by visual line themselves."
                              'revu-reviewed-toggle
                              'revu-reviewed-toggle-hide-reviewed
                              'revu-reviewed-toggle-annotated-only
+                             'revu-ignore-toggle
                              'revu-reload
                              'revu-sidecar-path
                              'revu-force-write

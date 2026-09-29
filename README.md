@@ -158,9 +158,10 @@ Under evil, `j`/`k` and the arrows move by visual line, `gj`/`gk` and
 `za`/`zo`/`zc`/`zr` fold. These are bound by revu itself, so the buffer
 behaves the same on bare evil, evil-collection and Doom.
 
-The palette, `?`, is the only way to reach three commands: `revu-force-write`,
-which writes over whatever an agent left in the Sidecar, and the two render
-filters, hide what is reviewed and show only what is annotated. It also
+The palette, `?`, is the only way to reach four commands: `revu-force-write`,
+which writes over whatever an agent left in the Sidecar, and the three render
+filters: hide what is reviewed, show only what is annotated, and hide what
+is ignored. It also
 lists `revu-annotate-line`, `-range`, `-hunk`, `-file` and `-review` for
 targeting something other than what point is on, and starts a new Review
 of any kind.
@@ -183,6 +184,22 @@ next. On a file heading it marks every hunk of the file. A mark is tied
 to a digest of the content it was taken over, so a hunk that changes
 after you marked it comes back unmarked. Marks are for you and are never
 exported.
+
+### Ignored paths
+
+A repository can list the paths not worth reading in `.review/ignore`, in
+gitignore syntax. It is the ignore list legu keeps. A Review of a diff
+hides the files it matches: lockfiles, generated code, vendored trees. The
+header says how many paths are hidden and how many of those carry
+Annotations, and `i` in the palette shows them again.
+
+Hiding is a view, not a Narrowing. The Sidecar and the Review name are
+unchanged, and an Export still carries the Annotations on a hidden path.
+git does the matching against the worktree's `.review/ignore`, in a range
+Review too. A renamed or added file is matched by its new path, a deleted
+one by its old path, and an untracked file is matched as well. A plain-file
+Review is never hidden. Set `revu-hide-ignored` to nil to open every Review
+showing its Ignored paths.
 
 ## The Sidecar and agents
 

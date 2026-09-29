@@ -74,6 +74,7 @@
 (require 'revu-annotate)
 (require 'revu-diff)
 (require 'revu-export)
+(require 'revu-ignore)
 (require 'revu-keymap)
 (require 'revu-record)
 (require 'revu-render)
@@ -165,7 +166,8 @@ file buffers (ADR-0010)."
   ;; buffer-locally, so whatever the reviewer configured for magit stands
   ;; everywhere else.
   (setq-local magit-section-cache-visibility t)
-  (setq-local magit-section-preserve-visibility t))
+  (setq-local magit-section-preserve-visibility t)
+  (setq revu-ignore-hidden revu-hide-ignored))
 
 (defun revu-buffer-name (name)
   "Return the name of the buffer the Review called NAME is reviewed in."
@@ -227,11 +229,12 @@ word it is in instead (ADR-0011)."
           'unreviewed)
     (revu-reviewed-totals review files)))
 
-(defun revu--header (review placements)
+(defun revu--header (review placements ignored)
   "Return the `revu-header' the current review buffer opens with.
 PLACEMENTS is where this render put the Annotations of REVIEW, so the
 orphaned figure counts what the reviewer is looking at and no file is
-read a second time."
+read a second time.  IGNORED is the paths this render leaves out because
+`.review/ignore' matches them."
   (let* ((source (revu-review-source review))
          (name (revu-review-name review))
          (annotations (append (revu-review-annotations review) nil)))
@@ -252,7 +255,8 @@ read a second time."
                             (eq (revu-render-placement-state placement)
                                 'orphaned))
                           placements)
-     :reviewed (revu--header-reviewed review revu--files source))))
+     :reviewed (revu--header-reviewed review revu--files source)
+     :ignored (revu-ignore-figure ignored placements))))
 
 (defun revu-render ()
   "Render the current review buffer from the state it carries.
@@ -261,13 +265,17 @@ from today's file content on every render and never persisted.  Return
 the Placements the render was built from, so that a caller with
 something to say about them does not read every file a second time."
   (let* ((review (revu-review))
-         (placements (revu-annotate-placements review default-directory)))
+         (placements (revu-annotate-placements review default-directory))
+         (ignored (revu-ignore-hidden-paths (revu-review-source review)
+                                            default-directory)))
     (revu-render-diff revu--files
                       (revu-reviewed-hidden-p review revu--files)
                       placements
-                      (revu-reviewed-keep-p review revu--files)
+                      (revu-ignore-keep-p ignored
+                                          (revu-reviewed-keep-p review
+                                                                revu--files))
                       (revu-reviewed-state-p review revu--files)
-                      (revu--header review placements))
+                      (revu--header review placements ignored))
     placements))
 
 (defun revu--file-content (file)
