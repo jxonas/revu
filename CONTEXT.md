@@ -63,6 +63,19 @@ on load, like Anchor state and Path resolution; never persisted. Rendered as
 a glyph on the region's heading, so it does not depend on a fold.
 _Avoid_: Read status, seen state, staleness flag
 
+**Coverage mark**:
+The repository-wide claim, held by legu rather than by a Review, that a
+human has read a region of a file as it stands on disk. Taking one over a
+hunk also takes that hunk's Reviewed mark; taking a Reviewed mark never
+takes a Coverage mark.
+_Avoid_: legu mark, review record
+
+**Ignored path**:
+A path the repository's ignore list, `.review/ignore`, says is not worth
+reading. A Review hides it by default but its Source still holds it: hiding
+it is not a Narrowing.
+_Avoid_: excluded file, hidden file
+
 **Revision**:
 The immutable commit a diff Source was generated from.
 _Avoid_: Ref, version, base (bare)
