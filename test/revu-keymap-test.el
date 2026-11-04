@@ -307,6 +307,7 @@ motions, which have always moved by visual line themselves."
                              'revu-diff-since
                              'revu-diff-staged
                              'revu-diff-range
+                             'revu-diff-commit
                              'revu-diff-buffer
                              'revu-file)
                        #'string<))))

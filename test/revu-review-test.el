@@ -405,5 +405,80 @@ a reviewer who reaches for revu in the wrong project is in."
       (should (string-match-p "README\\.md" message)))
     (should-not (revu-fixture-sidecar root "staged-README.md"))))
 
+;;;; A single commit
+
+(defun revu-review-test--short (root revision)
+  "Return the commit REVISION names in ROOT, abbreviated as git does."
+  (revu-fixture-git-output root "rev-parse" "--short"
+                           (concat revision "^{commit}")))
+
+(defun revu-review-test--commit-staged (root)
+  "Commit what the fixture repository at ROOT has staged, on main.
+HEAD then has a parent: the fixture's own main is a root commit."
+  (revu-fixture-git-output root "commit" "-q" "-m" "Commit the staged changes"))
+
+(ert-deftest revu-commit-refuses-a-root-commit ()
+  "A root commit has no parent to be a range from, and opens nothing."
+  (revu-fixture-in-repo root
+    (let ((message (cadr (should-error (revu-diff-commit "main")
+                                       :type 'user-error))))
+      (should (equal message
+                     "main is a root commit; revu reviews a range with a base")))
+    (should-not (file-expand-wildcards
+                 (expand-file-name ".revu/reviews/*.json" root)))))
+
+(ert-deftest revu-commit-refuses-a-revision-naming-no-commit ()
+  "A name for no commit is refused in the words every entry command uses."
+  (revu-fixture-in-repo root
+    (should (equal (cadr (should-error (revu-diff-commit "no-such-thing")
+                                       :type 'user-error))
+                   "No such revision in this repository: no-such-thing"))))
+
+(ert-deftest revu-commit-command-reviews-head-against-its-first-parent ()
+  "`revu-diff-commit' offers HEAD and opens the range from its parent to it.
+The name is the two commits abbreviated, so the Review of HEAD today is
+not resumed as the Review of a different commit tomorrow."
+  (revu-fixture-in-repo root
+    (revu-review-test--commit-staged root)
+    (let (collection default require-match)
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (_prompt table &optional _predicate match _initial
+                                  _history def &rest _)
+                   (setq collection table require-match match default def)
+                   def)))
+        (call-interactively #'revu-diff-commit))
+      (should (equal default "HEAD"))
+      (should (member "feature" collection))
+      (should-not require-match))
+    (let ((name (format "%s..%s"
+                        (revu-review-test--short root "HEAD^")
+                        (revu-review-test--short root "HEAD"))))
+      (with-current-buffer (revu-buffer-name name)
+        (let ((text (revu-fixture-render)))
+          (should (string-match-p "\\+beta two staged" text))
+          (should-not (string-match-p "alpha seven in the worktree" text))))
+      (let ((source (revu-review-source (revu-fixture-sidecar root name))))
+        (should (equal (revu-source-kind source) "range"))
+        (should (equal (revu-source-base source)
+                       (revu-fixture-git-output root "rev-parse" "HEAD^")))
+        (should (equal (revu-source-head source)
+                       (revu-fixture-git-output root "rev-parse" "HEAD")))))))
+
+(ert-deftest revu-commit-diffs-a-merge-against-its-first-parent ()
+  "A merge is reviewed as what it brought onto the branch it was made on."
+  (revu-fixture-in-repo root
+    (revu-review-test--commit-staged root)
+    (revu-fixture-git-output root "checkout" "-q" "--" "alpha.txt")
+    (revu-fixture-git-output root "merge" "-q" "--no-ff" "-m" "Merge feature"
+                             "feature")
+    (with-current-buffer (revu-diff-commit "HEAD")
+      (let ((text (revu-fixture-render)))
+        (should (string-match-p "\\+alpha three on feature" text))
+        (should-not (string-match-p "beta" text))))
+    (should (get-buffer
+             (revu-buffer-name (format "%s..%s"
+                                       (revu-review-test--short root "HEAD^1")
+                                       (revu-review-test--short root "HEAD")))))))
+
 (provide 'revu-review-test)
 ;;; revu-review-test.el ends here

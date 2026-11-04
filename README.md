@@ -44,7 +44,8 @@ the following.
 (use-package revu
   :vc (:url "https://github.com/jxonas/revu" :rev :newest)
   :commands (revu-diff-worktree revu-diff-since revu-diff-staged
-             revu-diff-range revu-diff-buffer revu-file revu-open))
+             revu-diff-range revu-diff-commit revu-diff-buffer revu-file
+             revu-open))
 ```
 
 On Emacs 29, install once with `M-x package-vc-install RET
@@ -56,7 +57,8 @@ https://github.com/jxonas/revu RET` and drop the `:vc` line.
 (use-package revu
   :straight (revu :type git :host github :repo "jxonas/revu")
   :commands (revu-diff-worktree revu-diff-since revu-diff-staged
-             revu-diff-range revu-diff-buffer revu-file revu-open))
+             revu-diff-range revu-diff-commit revu-diff-buffer revu-file
+             revu-open))
 ```
 
 ### Elpaca
@@ -65,7 +67,8 @@ https://github.com/jxonas/revu RET` and drop the `:vc` line.
 (use-package revu
   :ensure (:host github :repo "jxonas/revu")
   :commands (revu-diff-worktree revu-diff-since revu-diff-staged
-             revu-diff-range revu-diff-buffer revu-file revu-open))
+             revu-diff-range revu-diff-commit revu-diff-buffer revu-file
+             revu-open))
 ```
 
 ### Doom Emacs
@@ -81,7 +84,8 @@ In `config.el`:
 ```elisp
 (use-package! revu
   :commands (revu-diff-worktree revu-diff-since revu-diff-staged
-             revu-diff-range revu-diff-buffer revu-file revu-open))
+             revu-diff-range revu-diff-commit revu-diff-buffer revu-file
+             revu-open))
 ```
 
 Then `doom sync`. Doom's evil is picked up automatically; see
@@ -100,7 +104,8 @@ And in `dotspacemacs/user-config`:
 ```elisp
 (use-package revu
   :commands (revu-diff-worktree revu-diff-since revu-diff-staged
-             revu-diff-range revu-diff-buffer revu-file revu-open))
+             revu-diff-range revu-diff-commit revu-diff-buffer revu-file
+             revu-open))
 ```
 
 ### Manual
@@ -127,13 +132,14 @@ turned out to be worth keeping.
 | `revu-diff-since` | The same, against a revision you name. "Everything since the tag." |
 | `revu-diff-staged` | What is staged in the index. |
 | `revu-diff-range` | What two revisions differ by, `main..feature`. |
+| `revu-diff-commit` | One commit, against its first parent. |
 | `revu-diff-buffer` | A unified diff already in a buffer: a patch from mail, a review page, another machine. |
 | `revu-file` | One plain file, flat, with no diff about it. |
 | `revu-open` | Any Review on disk, reopened over the Source it was taken over. |
 
-`revu-diff-worktree`, `revu-diff-staged` and `revu-diff-range` also take a
-list of git pathspecs when called from Lisp, to narrow a Review to part of
-the tree.
+`revu-diff-worktree`, `revu-diff-staged`, `revu-diff-range` and
+`revu-diff-commit` also take a list of git pathspecs when called from
+Lisp, to narrow a Review to part of the tree.
 
 ### Keys
 

@@ -76,31 +76,35 @@ derived Review name carries."
       (should (equal (revu-magit-plan "feature.." nil nil 'committed)
                      '(revu-diff-range "feature" "HEAD" nil nil))))))
 
-(ert-deftest revu-magit-reviews-a-commit-as-its-own-changes ()
-  "A commit from `d c' is reviewed as `commit^..commit', both ends resolved."
+(ert-deftest revu-magit-reviews-a-commit-through-revu-diff-commit ()
+  "A commit from `d c' is handed to `revu-diff-commit' as magit named it."
   (revu-fixture-with-repo root
-    (let ((default-directory root))
-      (should (equal (revu-magit-revision-plan
-                      (revu-magit-test--commit root "feature") nil)
-                     (list 'revu-diff-range
-                           (revu-magit-test--short root "feature^")
-                           (revu-magit-test--short root "feature")
-                           nil nil)))
-      ;; A symbolic name resolves too, so the Review's name does not come
-      ;; to mean a different range tomorrow.
-      (should (equal (revu-magit-revision-plan "feature" nil)
-                     (revu-magit-revision-plan
-                      (revu-magit-test--commit root "feature") nil))))))
+    (let ((default-directory root)
+          (commit (revu-magit-test--commit root "feature")))
+      (should (equal (revu-magit-revision-plan commit nil)
+                     (list 'revu-diff-commit commit nil nil))))))
+
+(ert-deftest revu-magit-resumes-the-review-revu-diff-commit-opened ()
+  "The same commit reached from magit and from revu is the same Review."
+  (revu-fixture-in-repo root
+    (let ((buffer (revu-diff-commit "feature")))
+      (should (eq (revu-magit--run (revu-magit-revision-plan
+                                    (revu-magit-test--commit root "feature")
+                                    nil)
+                                   nil)
+                  buffer)))))
 
 (ert-deftest revu-magit-refuses-a-root-commit-and-an-unknown-revision ()
   "There is no range with a base to review for either."
-  (revu-fixture-with-repo root
-    (let ((default-directory root))
-      (should (equal (car (revu-magit-revision-plan "main" nil)) 'refuse))
-      (should (string-match-p
-               "root commit" (cdr (revu-magit-revision-plan "main" nil))))
-      (should (equal (car (revu-magit-revision-plan "no-such-thing" nil))
-                     'refuse)))))
+  (revu-fixture-in-repo root
+    (should (string-match-p
+             "root commit"
+             (cadr (should-error (revu-magit--run
+                                  (revu-magit-revision-plan "main" nil) nil)
+                                 :type 'user-error))))
+    (should-error (revu-magit--run
+                   (revu-magit-revision-plan "no-such-thing" nil) nil)
+                  :type 'user-error)))
 
 ;;;; The worktree and the index
 
@@ -180,10 +184,7 @@ one Review while that branch is checked out."
       (should (equal (revu-magit-plan nil nil files 'unstaged)
                      '(revu-diff-worktree nil nil ("alpha.txt" "docs/"))))
       (should (equal (revu-magit-revision-plan "feature" files)
-                     (list 'revu-diff-range
-                           (revu-magit-test--short root "feature^")
-                           (revu-magit-test--short root "feature")
-                           nil files))))))
+                     (list 'revu-diff-commit "feature" nil files))))))
 
 (ert-deftest revu-magit-reports-the-diff-arguments-it-drops ()
   "Magit's own defaults pass unremarked; anything the reviewer set is named."

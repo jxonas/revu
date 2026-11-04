@@ -833,6 +833,42 @@ Review resumes itself rather than the full one."
                 name
                 `((base . ,base) (head . ,head)))))
 
+;;;###autoload
+(defun revu-diff-commit (revision &optional name paths)
+  "Review the commit REVISION names, against its first parent.
+This is the Review `revu-diff-range' opens from the parent to the
+commit, so a merge reads as what it brought onto the branch it was made
+on.  Both ends are resolved and abbreviated before they are passed on,
+so the derived name is `parent..commit' in short ids rather than
+REVISION as typed: the Review of HEAD opened today is not resumed
+tomorrow as the Review of a different commit.
+
+Signal a `user-error' when REVISION names no commit, or names a root
+commit, which has no parent to take a range from.
+
+Interactively the prompt completes over the repository\\='s local branches
+and tags, takes any other Revision as free text and offers HEAD.  NAME
+and PATHS are what `revu-diff-range' takes: interactively a prefix
+argument asks for a name, and PATHS is never prompted for."
+  (interactive (list (revu--read-commit) (revu--name-argument)))
+  (let* ((root (revu-project-root default-directory))
+         (commit (revu--resolve root revision))
+         (parent (or (revu-diff-resolve-revision root (concat commit "^"))
+                     (user-error
+                      "%s is a root commit; revu reviews a range with a base"
+                      revision))))
+    (revu-diff-range (revu--abbreviated-revision root parent)
+                     (revu--abbreviated-revision root commit)
+                     name paths)))
+
+(defun revu--read-commit ()
+  "Prompt for the commit `revu-diff-commit' is to review, offering HEAD.
+Completion is over the local branches and tags, and requires no match."
+  (completing-read "Review commit (default HEAD): "
+                   (revu-diff-revision-names
+                    (revu-project-root default-directory))
+                   nil nil nil nil "HEAD"))
+
 (defun revu--resolve (root revision)
   "Return the commit REVISION names in ROOT.
 Signal a `user-error' when it names none: a Review that cannot say what

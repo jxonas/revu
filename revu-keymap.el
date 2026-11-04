@@ -267,6 +267,7 @@ the reviewer already knows the key for is not a palette."
     ("dS" "the worktree since a Revision" revu-diff-since)
     ("ds" "what is staged" revu-diff-staged)
     ("dr" "a range of Revisions" revu-diff-range)
+    ("dc" "a single commit" revu-diff-commit)
     ("db" "the diff in a buffer" revu-diff-buffer)
     ("dp" "a plain file" revu-file)]])
 

@@ -243,22 +243,11 @@ is the diff git would have taken."
 
 (defun revu-magit-revision-plan (rev files)
   "Return what revu does with the revision REV magit was about to show.
-FILES are magit's pathspecs.  A commit is reviewed as `commit^..commit',
-and both ends are resolved, so that a Review named after `HEAD' does not
-come to mean a different range tomorrow.  Return the same shapes
-`revu-magit-plan' returns."
-  (let* ((root (revu-magit--root))
-         (commit (revu-diff-resolve-revision root rev))
-         (parent (and commit (revu-diff-resolve-revision
-                              root (concat commit "^")))))
-    (cond
-     ((null commit)
-      (cons 'refuse (format "No such revision in this repository: %s" rev)))
-     ((null parent)
-      (cons 'refuse
-            (format "%s is a root commit; revu reviews a range with a base"
-                    rev)))
-     (t (revu-magit--range parent commit (append files nil))))))
+FILES are magit's pathspecs.  The plan is always `revu-diff-commit' over
+REV as magit named it, in the shape `revu-magit-plan' returns, and never
+a refusal.  When the plan runs, `revu-diff-commit' itself refuses a root
+commit and a REV naming no commit."
+  (cons 'revu-diff-commit (list rev nil (append files nil))))
 
 ;;;; Running a plan
 

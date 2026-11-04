@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `revu-diff-commit` reviews one commit against its first parent, as the
+  Review of the range `parent..commit` named in abbreviated commit ids.
+  It is `d c` in the palette, and refuses a root commit. The magit Bridge
+  now opens a commit through it, so both reach the same Review.
 - A Review of a diff hides the paths the repository's `.review/ignore`
   matches, legu's ignore list in gitignore syntax. The header counts the
   hidden paths and the ones among them with Annotations, `i` in the
