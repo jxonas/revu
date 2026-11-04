@@ -139,12 +139,6 @@ PATHS is the Narrowing, and may be nil."
                                (revu-magit--abbreviate head)
                                nil paths)))
 
-(defun revu-magit--endpoint (revision)
-  "Return REVISION, or \"HEAD\" for the end of a range magit left out.
-A range with an end missing is that end read as HEAD, which is the diff
-git takes and what `magit-diff-range' says it shows."
-  (if (or (null revision) (string-empty-p revision)) "HEAD" revision))
-
 (defun revu-magit--base (revision)
   "Return what REVISION is as the base of a Source magit handed revu.
 `head' when it names the commit HEAD names -- nothing at all, HEAD
@@ -189,17 +183,6 @@ Revision, named after it."
     (base (cons 'revu-diff-worktree
                 (list (revu-magit--abbreviate base) nil paths)))))
 
-(defun revu-magit--merge-base (a b paths)
-  "Return the plan a three-dot range from A to B maps to, or a refusal.
-A Source records the commits it was taken between, so the three-dot
-notation is resolved here: what is reviewed is where A and B last
-diverged, against B.  PATHS is the Narrowing, and may be nil."
-  (let ((base (revu-diff-merge-base (revu-magit--root) a b)))
-    (if base
-        (revu-magit--range base b paths)
-      (cons 'refuse (format "%s and %s share no history to review along"
-                            a b)))))
-
 (defun revu-magit-plan (range typearg files type)
   "Return what revu does with the diff magit built out of RANGE and TYPEARG.
 FILES are magit's pathspecs and TYPE is the diff type magit settled on:
@@ -224,17 +207,13 @@ is the diff git would have taken."
       (revu-magit--against-head range "index"
                                 (cons 'revu-diff-staged (list nil paths))))
      ((eq type 'unstaged)
-      (revu-magit--worktree (revu-magit--endpoint range) paths))
+      (revu-magit--worktree (revu--range-end range) paths))
      ((null range)
       (cons 'refuse "This diff names no Revisions for revu to review"))
-     ((string-match "\\`\\(.*\\)\\.\\.\\.\\(.*\\)\\'" range)
-      (revu-magit--merge-base (revu-magit--endpoint (match-string 1 range))
-                              (revu-magit--endpoint (match-string 2 range))
-                              paths))
-     ((string-match "\\`\\(.*\\)\\.\\.\\(.*\\)\\'" range)
-      (revu-magit--range (revu-magit--endpoint (match-string 1 range))
-                         (revu-magit--endpoint (match-string 2 range))
-                         paths))
+     ((condition-case refusal
+          (pcase (revu--range-ends (revu-magit--root) range)
+            (`(,base ,head) (revu-magit--range base head paths)))
+        (user-error (cons 'refuse (cadr refusal)))))
      ;; Anything else names one revision, and `git diff REV\=' is the
      ;; worktree against it, which is the Source revu takes.  A range
      ;; notation revu cannot take two Revisions out of resolves as no

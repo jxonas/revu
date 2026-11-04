@@ -131,7 +131,7 @@ turned out to be worth keeping.
 | `revu-diff-worktree` | Everything the worktree carries that HEAD does not: staged, unstaged and untracked files. |
 | `revu-diff-since` | The same, against a revision you name. "Everything since the tag." |
 | `revu-diff-staged` | What is staged in the index. |
-| `revu-diff-range` | What two revisions differ by, `main..feature`. |
+| `revu-diff-range` | What two revisions differ by. The first prompt also takes the range itself, `main..feature` or `main...feature`, and then skips the head prompt. |
 | `revu-diff-commit` | One commit, against its first parent. |
 | `revu-diff-buffer` | A unified diff already in a buffer: a patch from mail, a review page, another machine. |
 | `revu-file` | One plain file, flat, with no diff about it. |

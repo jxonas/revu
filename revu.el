@@ -815,11 +815,21 @@ nothing; interactively a prefix argument asks for one.  The Review itself
 records the commits, because that is what re-anchoring a removed line
 needs.  PATHS narrows the Source to those pathspecs, and is never
 prompted for: the derived name then carries their slug, so a narrowed
-Review resumes itself rather than the full one."
+Review resumes itself rather than the full one.
+
+With BASE nil the base is prompted for, and the prompt also takes a
+range in git\\='s notation: `A..B' is A and B, and `A...B' is B against
+the merge-base of A and B, which the derived name gives as a short id.
+An end left out is \"HEAD\".  Any other answer is the base.  When HEAD
+is nil and no range gave one, the head is prompted for, offering
+\"HEAD\".  A BASE passed from Lisp is one Revision and is never split."
   (interactive (list nil nil (revu--name-argument)))
   (let* ((root (revu-project-root default-directory))
-         (base (or base (read-string "Base revision: ")))
-         (head (or head (read-string "Head revision: " "HEAD")))
+         (ends (if base
+                   (list base (or head (revu--read-head)))
+                 (revu--read-range root head)))
+         (base (car ends))
+         (head (cadr ends))
          (name (revu--review-name (revu-source-range base head paths) name))
          (source (revu-source-range (revu--resolve root base)
                                     (revu--resolve root head)
@@ -868,6 +878,47 @@ Completion is over the local branches and tags, and requires no match."
                    (revu-diff-revision-names
                     (revu-project-root default-directory))
                    nil nil nil nil "HEAD"))
+
+(defun revu--read-head ()
+  "Prompt for the head Revision of a range, offering HEAD."
+  (read-string "Head revision: " "HEAD"))
+
+(defun revu--read-range (root head)
+  "Prompt for the base and head Revisions `revu-diff-range' reviews.
+Return them as a list.  A range at the first prompt gives both, resolved
+in ROOT by `revu--range-ends'; anything else is the base, and the head is
+then HEAD, or prompted for when HEAD is nil."
+  (let ((answer (read-string "Base revision or range: ")))
+    (or (revu--range-ends root answer)
+        (list answer (or head (revu--read-head))))))
+
+(defun revu--range-end (revision)
+  "Return REVISION, or \"HEAD\" when it is nil or empty.
+git reads an end left out of a range as HEAD."
+  (if (or (null revision) (string-empty-p revision)) "HEAD" revision))
+
+(defun revu--range-ends (root range)
+  "Return the base and head Revisions RANGE names in ROOT, or nil.
+RANGE is in git\\='s range notation.  `A..B' is A and B as written.
+`A...B' is the commit where A and B last diverged, in the short id ROOT
+abbreviates it to, and B: a Source records the commits it was taken
+between, so the notation is resolved here.  An end left out is HEAD,
+which is the diff git would take.  Return nil when RANGE is no range,
+and signal a `user-error' when an end of a three-dot range names no
+commit, or the two ends share no history."
+  (cond
+   ((string-match "\\`\\(.*\\)\\.\\.\\.\\(.*\\)\\'" range)
+    (let* ((a (revu--range-end (match-string 1 range)))
+           (b (revu--range-end (match-string 2 range)))
+           (base (or (revu-diff-merge-base root
+                                           (revu--resolve root a)
+                                           (revu--resolve root b))
+                     (user-error
+                      "%s and %s share no history to review along" a b))))
+      (list (revu--abbreviated-revision root base) b)))
+   ((string-match "\\`\\(.*\\)\\.\\.\\(.*\\)\\'" range)
+    (list (revu--range-end (match-string 1 range))
+          (revu--range-end (match-string 2 range))))))
 
 (defun revu--resolve (root revision)
   "Return the commit REVISION names in ROOT.

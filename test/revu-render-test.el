@@ -14,6 +14,7 @@
 (require 'revu)
 (require 'revu-fixture)
 (require 'magit-section)
+(require 'revu-magit)
 
 (ert-deftest revu-worktree-command-opens-a-review-buffer-over-the-worktree-diff ()
   "`revu-diff-worktree' renders the unstaged changes in a review buffer."
@@ -81,6 +82,112 @@ have."
                      (revu-fixture-git-output root "rev-parse" "main")))
       (should (equal (revu-source-head source)
                      (revu-fixture-git-output root "rev-parse" "feature"))))))
+
+(defun revu-render-test--answering (answers command)
+  "Call COMMAND interactively, answering its prompts with ANSWERS in turn.
+Return the prompts it asked, in order.  A prompt past the last answer
+fails the test, so a prompt the command was to skip shows up as one."
+  (let (prompts)
+    (cl-letf (((symbol-function 'read-string)
+               (lambda (prompt &rest _)
+                 (push prompt prompts)
+                 (or (pop answers)
+                     (ert-fail (format "Unanswered prompt: %s" prompt))))))
+      (save-current-buffer (call-interactively command)))
+    (nreverse prompts)))
+
+(ert-deftest revu-range-command-takes-a-two-dot-range-at-the-base-prompt ()
+  "`main..feature' typed as the base is both Revisions; no head is asked for.
+It is the Review typed as `main' and then `feature', so it resumes that one."
+  (revu-fixture-in-repo root
+    (should (equal (revu-render-test--answering '("main..feature")
+                                                #'revu-diff-range)
+                   '("Base revision or range: ")))
+    (should (get-buffer "*revu: main..feature*"))
+    (revu-fixture-kill-review-buffers)
+    (revu-render-test--answering '("main" "feature") #'revu-diff-range)
+    (should (get-buffer "*revu: main..feature*"))
+    (let ((source (revu-review-source (revu-fixture-sidecar root "main..feature"))))
+      (should (equal (revu-source-base source)
+                     (revu-fixture-git-output root "rev-parse" "main")))
+      (should (equal (revu-source-head source)
+                     (revu-fixture-git-output root "rev-parse" "feature"))))))
+
+(ert-deftest revu-range-command-reviews-a-three-dot-range-from-the-merge-base ()
+  "`main...feature' is reviewed from the merge-base, named by its short id.
+That is the Review the magit Bridge opens for the same range."
+  (revu-fixture-in-repo root
+    (let* ((base (revu-fixture-git-output root "merge-base" "main" "feature"))
+           (short (revu-fixture-git-output root "rev-parse" "--short" base))
+           (name (format "%s..feature" short)))
+      (revu-render-test--answering '("main...feature") #'revu-diff-range)
+      (should (get-buffer (format "*revu: %s*" name)))
+      (should (equal (revu-source-base
+                      (revu-review-source (revu-fixture-sidecar root name)))
+                     base))
+      (should (equal (cdr (revu-magit-plan "main...feature" nil nil 'committed))
+                     (list short "feature" nil nil))))))
+
+(ert-deftest revu-range-command-refuses-a-three-dot-range-without-shared-history ()
+  "Two Revisions with no common ancestor have no merge-base to review from.
+The refusal is the Bridge's, word for word."
+  (revu-fixture-in-repo root
+    (let ((tree (revu-fixture-git-output root "rev-parse" "main^{tree}")))
+      (revu-fixture-git-output
+       root "branch" "stray"
+       (revu-fixture-git-output root "commit-tree" tree "-m" "Stray root")))
+    (let ((refusal (cadr (should-error
+                          (revu-render-test--answering '("main...stray")
+                                                       #'revu-diff-range)
+                          :type 'user-error))))
+      (should (equal refusal "main and stray share no history to review along"))
+      (should (equal (revu-magit-plan "main...stray" nil nil 'committed)
+                     (cons 'refuse refusal))))))
+
+(ert-deftest revu-range-command-refuses-a-three-dot-range-naming-nothing ()
+  "An end of a three-dot range that names no commit is refused as naming nothing.
+It is not said to share no history: it has none to share."
+  (revu-fixture-in-repo root
+    (let ((refusal (cadr (should-error
+                          (revu-render-test--answering '("main...no-such-thing")
+                                                       #'revu-diff-range)
+                          :type 'user-error))))
+      (should (equal refusal
+                     "No such revision in this repository: no-such-thing"))
+      (should (equal (revu-magit-plan "main...no-such-thing" nil nil 'committed)
+                     (cons 'refuse refusal))))))
+
+(ert-deftest revu-range-command-reads-a-missing-end-of-a-range-as-head ()
+  "`feature..' is feature..HEAD and `..feature' is HEAD..feature, as in git."
+  (revu-fixture-in-repo root
+    (revu-render-test--answering '("feature..") #'revu-diff-range)
+    (should (get-buffer "*revu: feature..HEAD*"))
+    (revu-render-test--answering '("..feature") #'revu-diff-range)
+    (should (get-buffer "*revu: HEAD..feature*"))))
+
+(ert-deftest revu-range-command-asks-for-the-head-after-a-lone-revision ()
+  "A base that is no range is followed by the head prompt, offering HEAD."
+  (revu-fixture-in-repo root
+    (let (offered)
+      (cl-letf (((symbol-function 'read-string)
+                 (lambda (prompt &optional initial &rest _)
+                   (if (string-prefix-p "Head" prompt)
+                       (progn (setq offered initial) "feature")
+                     "main"))))
+        (save-current-buffer (call-interactively #'revu-diff-range)))
+      (should (equal offered "HEAD"))
+      (should (get-buffer "*revu: main..feature*")))))
+
+(ert-deftest revu-range-command-keeps-a-head-given-from-lisp ()
+  "A head passed from Lisp with no base is used, and not asked for again."
+  (revu-fixture-in-repo root
+    (cl-letf (((symbol-function 'read-string)
+               (lambda (prompt &rest _)
+                 (if (string-prefix-p "Head" prompt)
+                     (ert-fail "The head was given and asked for again")
+                   "main"))))
+      (save-current-buffer (revu-diff-range nil "feature")))
+    (should (get-buffer "*revu: main..feature*"))))
 
 (ert-deftest revu-line-numbers-follow-the-origin-rule ()
   "A removal is numbered in the old file and everything else in the new.
