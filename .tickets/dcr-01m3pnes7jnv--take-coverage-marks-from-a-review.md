@@ -27,7 +27,7 @@ acceptance:
 
 ## Description
 
-Mark the hunk, file or run of headings at point as read in legu, from inside a Review. See **Coverage mark** in CONTEXT.md and ADR-0014.
+Mark the hunk, file or run of headings at point as read in legu, from inside a Review. See **Coverage mark** in GLOSSARY.md and ADR-0014.
 
 - One Coverage mark per hunk, over the hunk's whole new side including context lines. A deletion-only hunk marks its surrounding context. A hunk with an empty new side is skipped with a message.
 - On a file heading: one mark per hunk. With `C-u`: a single `legu mark <path>` over the whole file. A plain-file Source marks the whole file.
