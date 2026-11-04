@@ -12,7 +12,7 @@ The five canonical triage roles map onto knot's native fields: `needs-triage` an
 
 ### Domain docs
 
-Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
 ## Checks
 

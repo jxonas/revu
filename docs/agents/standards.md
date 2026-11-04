@@ -1,7 +1,7 @@
 # Coding standards
 
 Rules the reviewer enforces on a diff. Each one is checkable by reading the change. The design
-decisions live in `docs/adr/`, and the vocabulary in `CONTEXT.md`.
+decisions live in `docs/adr/`, and the vocabulary in `GLOSSARY.md`.
 
 ## Lint is a gate, not a report
 

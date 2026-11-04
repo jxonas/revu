@@ -301,7 +301,7 @@ current-section highlight there:
 
 The decisions behind the package are written down as architecture
 decision records in [`docs/adr/`](docs/adr/), and the vocabulary used in
-the code and in this README is in [`CONTEXT.md`](CONTEXT.md). Start with
+the code and in this README is in [`GLOSSARY.md`](GLOSSARY.md). Start with
 [ADR-0002](docs/adr/0002-sidecar-file-is-the-review-state.md), the Sidecar
 as the review state, and
 [ADR-0003](docs/adr/0003-annotation-record-and-anchor-model.md), the

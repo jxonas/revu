@@ -27,7 +27,7 @@ docstring escapes Emacs renders correctly, are in
 
 ## Design
 
-The vocabulary is in [`CONTEXT.md`](CONTEXT.md); use those words in code,
+The vocabulary is in [`GLOSSARY.md`](GLOSSARY.md); use those words in code,
 docstrings and commit messages. Decisions that were hard to reverse are
 recorded in [`docs/adr/`](docs/adr/). A change that goes against one of
 them should say so and amend the record rather than work around it.
