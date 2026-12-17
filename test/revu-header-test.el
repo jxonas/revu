@@ -159,12 +159,13 @@ name cannot disagree about which diff is on screen."
   (revu-fixture-in-repo root
     (with-current-buffer (revu-diff-worktree nil "worktree")
       (revu-annotate-review "note" "One note.")
-      (should (equal (revu-header-test--line "Annotations") "1 (1 note)"))
+      (should (equal (revu-header-test--line "Annotations")
+                     "1 (1 note), 1 not handed over"))
       (revu-fixture-goto-line-matching "^\\+alpha seven in the worktree$")
       (revu-annotate-line "question" "Why this line?")
       (revu-annotate-line "question" "And why now?")
       (should (equal (revu-header-test--line "Annotations")
-                     "3 (2 questions \N{MIDDLE DOT} 1 note)")))))
+                     "3 (2 questions \N{MIDDLE DOT} 1 note), 3 not handed over")))))
 
 (ert-deftest revu-header-counts-what-an-agent-has-answered ()
   "A Reply is the answered signal (ADR-0007), and the header totals them."
@@ -172,7 +173,8 @@ name cannot disagree about which diff is on screen."
     (with-current-buffer (revu-diff-worktree nil "worktree")
       (revu-fixture-goto-line-matching "^\\+alpha seven in the worktree$")
       (revu-annotate-line "question" "Why this line?")
-      (should (equal (revu-header-test--line "Annotations") "1 (1 question)"))
+      (should (equal (revu-header-test--line "Annotations")
+                     "1 (1 question), 1 not handed over"))
       (let ((review (revu-fixture-sidecar root "worktree")))
         (let ((annotations (revu-review-annotations review)))
           (aset annotations 0 (cons '(reply . "It guards the seventh line.")
@@ -183,7 +185,7 @@ name cannot disagree about which diff is on screen."
                         nil 'silent)))
       (revu-reload)
       (should (equal (revu-header-test--line "Annotations")
-                     "1 (1 question), 1 answered")))))
+                     "1 (1 question), 1 answered, 1 not handed over")))))
 
 (ert-deftest revu-header-counts-the-anchors-that-were-not-found-again ()
   "An orphaned Anchor is what the reviewer has lost, and the header says so."
@@ -192,13 +194,14 @@ name cannot disagree about which diff is on screen."
     (with-current-buffer (revu-buffer-name "plain")
       (revu-fixture-goto-line-matching "^# Fixture$")
       (revu-annotate-line "note" "The title.")
-      (should (equal (revu-header-test--line "Annotations") "1 (1 note)")))
+      (should (equal (revu-header-test--line "Annotations")
+                     "1 (1 note), 1 not handed over")))
     (revu-fixture-git-output root "mv" "README.md" "READTHIS.md")
     (revu-fixture-git-output root "commit" "-q" "-m" "Rename the readme")
     (with-current-buffer (revu-buffer-name "plain")
       (revu-reload)
       (should (equal (revu-header-test--line "Annotations")
-                     "1 (1 note), 1 orphaned")))))
+                     "1 (1 note), 1 not handed over, 1 orphaned")))))
 
 ;;;; The Reviewed figure
 
@@ -330,7 +333,8 @@ at all and stays loose, between the header and the first file."
     (with-current-buffer (revu-diff-worktree nil nil)
       (should (equal (revu-header-test--line "Annotations") "0"))
       (revu-annotate-review "change" "Rename this.")
-      (should (equal (revu-header-test--line "Annotations") "1 (1 change)"))
+      (should (equal (revu-header-test--line "Annotations")
+                     "1 (1 change), 1 not handed over"))
       (revu-fixture-goto-line-matching "^ +change")
       (revu-annotate-delete)
       (should (equal (revu-header-test--line "Annotations") "0")))))

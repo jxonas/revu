@@ -29,8 +29,8 @@ the agent's edits garbage. Salvage-what-parses was rejected because silently
 dropping an agent's answer is the trust-killer this file format exists to
 avoid; auto-restore was rejected because it destroys the evidence.
 
-Root cause of broken sidecars is an uninformed agent, so the kill-ring handoff
-(ADR-0006) carries the contract, not just the path: a terse instruction block
+Root cause of broken sidecars is an uninformed agent, so what goes on the kill
+ring (ADR-0006) is the path and its contract, not just the path: a terse instruction block
 ("answer questions by setting `reply`; append new annotations with fresh
 ULIDs; don't delete or reorder; keep valid JSON"). A separate schema spec file
 is post-v0 maintenance we skip.

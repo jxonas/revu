@@ -26,9 +26,9 @@
 ;; `TAB' and `S-TAB' fold, `n' and `p' walk sections, `M-n' and `M-p'
 ;; walk siblings, `^' goes up, `1'-`4' show levels, `q' buries the
 ;; buffer.  revu adds `a' to annotate, `e' to edit, `k' to delete, `r' to
-;; toggle a Reviewed mark, `E' to Export, `g' to reload, `u' to move a
-;; range to its new tip, `RET' to visit what point is on, and `?' for the
-;; palette.
+;; toggle a Reviewed mark, `E' to Export, `W' to copy for an agent's
+;; chat (the Hand-off), `g' to reload, `u' to move a range to its new
+;; tip, `RET' to visit what point is on, and `?' for the palette.
 ;;
 ;; `a' annotates whatever point is on and nothing wider: a selection is a
 ;; range, a Source line is a line, a file heading is that file, and the
@@ -49,10 +49,11 @@
 ;; waiting on a module nobody here controls.
 ;;
 ;; `revu-dispatch' is the complete palette, and the only way to reach
-;; four commands: `revu-force-write', which throws away what an agent
-;; wrote, and the three render filters, which are rare enough that a
+;; five commands: `revu-force-write', which throws away what an agent
+;; wrote, `revu-export-kill', the revdiff copy only revdiff's own tools
+;; want, and the three render filters, which are rare enough that a
 ;; direct key would cost more than it pays.  Reaching them through the
-;; transient is the friction those four are meant to have.
+;; transient is the friction those five are meant to have.
 
 ;;; Code:
 
@@ -60,6 +61,7 @@
 (require 'seq)
 (require 'transient)
 (require 'revu-annotate)
+(require 'revu-chat)
 (require 'revu-export)
 (require 'revu-ignore)
 (require 'revu-record)
@@ -179,7 +181,7 @@ are laid on top of it (ADR-0010)."
   "k" #'revu-annotate-delete
   "r" #'revu-reviewed-toggle
   "E" #'revu-export
-  "W" #'revu-export-kill
+  "W" #'revu-hand-off
   "g" #'revu-reload
   "u" #'revu-move-tip
   "RET" #'revu-visit
@@ -193,10 +195,12 @@ The mnemonics of the canonical map are kept wherever the letter is not a
 motion evil users rely on, and moved where it is: `x' deletes rather than
 `k', `gr' reloads rather than `g', and walking and folding go under `g'
 and `z' where evil-collection puts them for a magit-section buffer.  The
-two Export sinks keep `E' and `W' over evil's WORD motions: a render
+Export keys keep `E' and `W' over evil\\='s WORD motions: a render
 nobody edits is not read a WORD at a time.  `u' moves a range to its new
-tip over evil\\='s undo, which a read-only render has nothing for.  No
-initial state is set: the buffer stays in normal state like any other.
+tip over evil\\='s undo, which a read-only render has nothing for.  `W' runs
+the Hand-off, and the revdiff copy, `revu-export-kill', is on no key: the
+palette has it on `w'.  No initial state is set: the buffer stays in
+normal state like any other.
 
 `j', `k', `<down>' and `<up>' are the visual-line motions rather than
 evil's logical-line ones.  Going up onto a collapsed section, a logical
@@ -220,7 +224,7 @@ same for magit's own buffers, and only for those."
                     (kbd "x") #'revu-annotate-delete
                     (kbd "r") #'revu-reviewed-toggle
                     (kbd "E") #'revu-export
-                    (kbd "W") #'revu-export-kill
+                    (kbd "W") #'revu-hand-off
                     (kbd "gr") #'revu-reload
                     (kbd "u") #'revu-move-tip
                     (kbd "RET") #'revu-visit
@@ -253,8 +257,9 @@ same for magit's own buffers, and only for those."
 (transient-define-prefix revu-dispatch ()
   "Every command a Review is driven by, and every way to start another.
 Some live here and nowhere else: writing over what an agent wrote is
-meant to take a deliberate detour, and the three render filters are asked
-for seldom enough that a key of their own would cost more than it pays
+meant to take a deliberate detour, the revdiff copy is wanted only by
+revdiff\\='s own tools, and the three render filters are asked for
+seldom enough that a key of their own would cost more than it pays
 \(ADR-0010).  The rest are here because a palette that lists only what
 the reviewer already knows the key for is not a palette."
   [["Annotate"
@@ -273,11 +278,12 @@ the reviewer already knows the key for is not a palette."
     ("i" "hide what is ignored" revu-ignore-toggle)]]
   [["Sidecar"
     ("g" "reload" revu-reload)
-    ("p" "hand over its path" revu-sidecar-path)
+    ("p" "copy its path and contract" revu-sidecar-path)
     ("!" "write over what is there" revu-force-write)]
    ["Export"
     ("E" "as revdiff markdown" revu-export)
-    ("W" "onto the kill ring" revu-export-kill)]
+    ("W" "for an agent's chat" revu-hand-off)
+    ("w" "revdiff onto the kill ring" revu-export-kill)]
    ["Go"
     ("RET" "visit the Target" revu-visit)]]
   [["This Review"

@@ -344,10 +344,11 @@ that it happened."
 
 (defun revu-render-annotation (placement)
   "Insert the Annotation of PLACEMENT as a section of its own.
-The heading names the Kind the reviewer chose and the state derived for
-the Anchor, and the body under it is the section's content, so `TAB'
-folds it away like any other section.  An agent's Reply follows the body
-it answers, in a face of its own."
+The heading names the Kind the reviewer chose, the number the Annotation
+was handed over under, if it was, and the state derived for the Anchor,
+and the body under it is the section\\='s content, so `TAB' folds it away
+like any other section.  An agent\\='s Reply follows the body it
+answers, in a face of its own."
   (let* ((annotation (revu-render-placement-annotation placement))
          (state (revu-render-placement-state placement))
          (reply (revu-annotation-reply annotation)))
@@ -357,6 +358,9 @@ it answers, in a face of its own."
         (concat revu-render--annotation-indent
                 (propertize (revu-annotation-kind annotation)
                             'font-lock-face 'revu-annotation-heading)
+                (when-let* ((number (revu-annotation-number annotation)))
+                  (propertize (format " #%d" number)
+                              'font-lock-face 'revu-annotation-heading))
                 (when state
                   (propertize (format " [%s]" state)
                               'font-lock-face (revu-render--state-face state)))))
@@ -442,8 +446,9 @@ review and NARROWING the pathspecs it is limited to, or nil for a Source
 that spans every path.
 
 KINDS is how many Annotations of each Kind the Review holds, as an alist
-in Kind order; ANSWERED how many of them carry a Reply and ORPHANED how
-many Anchors were not found again.
+in Kind order; ANSWERED how many of them carry a Reply, UNSENT how many
+have not been handed over since they were made or last edited, and
+ORPHANED how many Anchors were not found again.
 
 REVIEWED is (READ TOTAL STALE) over the hunks of the counted files, the
 Source\\='s files less the Ignored paths the buffer hides.  For a plain
@@ -464,8 +469,8 @@ add and remove.  Nil while it hides none.
 Everything here is decided before the render is called: this file draws a
 header and derives none of it, exactly as it draws a Reviewed glyph
 `revu-reviewed.el' decided."
-  name scratch source narrowing moved size kinds answered orphaned reviewed
-  ignored)
+  name scratch source narrowing moved size kinds answered unsent orphaned
+  reviewed ignored)
 
 (defconst revu-render--header-label-width 10
   "Columns a header label is padded to, colon included.
@@ -533,10 +538,12 @@ because a Review with nothing answered should not have to say so."
                                            kinds)
                                " \N{MIDDLE DOT} "))
          (answered (revu-header-answered header))
+         (unsent (or (revu-header-unsent header) 0))
          (orphaned (revu-header-orphaned header)))
     (concat (number-to-string total)
             (unless (string-empty-p breakdown) (format " (%s)" breakdown))
             (when (> answered 0) (format ", %d answered" answered))
+            (when (> unsent 0) (format ", %d not handed over" unsent))
             (when (> orphaned 0)
               (concat ", " (propertize (format "%d orphaned" orphaned)
                                        'font-lock-face 'warning))))))

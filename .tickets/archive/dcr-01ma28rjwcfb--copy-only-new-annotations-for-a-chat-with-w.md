@@ -1,42 +1,43 @@
 ---
 id: dcr-01ma28rjwcfb
 title: Copy only new Annotations for a chat with W
-status: open
+status: closed
 type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:36.615454850Z'
-updated: '2026-12-17T17:01:51.574434478Z'
+updated: '2026-12-17T17:27:57.534464214Z'
+closed: '2026-12-17T17:27:57.534464214Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: W copies unsent Annotations in the shape above, with Kind, number and quoted lines, and includes Annotations on the whole Review
-  done: false
+  done: true
 - title: A second W copies only what was added or edited since, and an edited Annotation keeps its number
-  done: false
+  done: true
 - title: A prefix argument copies every Annotation
-  done: false
+  done: true
 - title: With nothing to copy, W says so and leaves the kill ring and the Sidecar alone
-  done: false
+  done: true
 - title: Numbers show in the buffer, survive a reload, and are not reused after a deletion
-  done: false
+  done: true
 - title: Removed lines, long ranges, file Annotations, orphans and multi-line bodies are copied as decided
-  done: false
+  done: true
 - title: The header counts the Annotations not yet handed over
-  done: false
+  done: true
 - title: With the Sidecar changed on disk, W refuses and the kill ring is as it was
-  done: false
+  done: true
 - title: A Sidecar without the new fields opens as before, and unknown fields survive a Hand-off
-  done: false
+  done: true
 - title: The revdiff copy is on w in the palette, and E's output is unchanged
-  done: false
+  done: true
 - title: GLOSSARY gains Hand-off, ADR-0006 and ADR-0010 are amended, and README and CHANGELOG describe the new W
-  done: false
+  done: true
 - title: eldev test -B, eldev lint and eldev compile are clean
-  done: false
+  done: true
 - title: A Sidecar whose number or next_number is not a positive integer, or whose sent or handed_off is not a string, is refused whole
-  done: false
+  done: true
 - title: The older hand-off, handoff and hand-over uses that mean the path and its contract are renamed as decided, in code, tests, ADR-0006, ADR-0007, README and CHANGELOG
-  done: false
+  done: true
 deps:
 - dcr-01ma28rj6ss2
 tags:
@@ -246,3 +247,12 @@ Trial (2026-12-17, scratch worktree detached at e5f3fce, removed after; HEAD mov
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
 
+## Notes
+
+**2026-12-17T17:23:59.972030700Z**
+
+proposed amendment: the Assumed line on quotes says a staged Review quotes from the index, but its own rule (quote from the content the Placement was located in) reads the disk, because every Source but a range is located on disk (revu-annotate-locate-on-disk). The code follows the rule; amend the parenthetical to 'the disk for a worktree, staged or plain file'.
+
+**2026-12-17T17:27:57.534464214Z**
+
+W runs the chat Export (revu-chat.el): it copies the Annotations not yet handed over, numbered and quoted, marks them sent in the Sidecar and counts the rest in the header; C-u W copies all. The revdiff copy moves to w in the palette; ADR-0006/0010 amended, Hand-off in the glossary, the older hand-off uses renamed to the path and its contract.

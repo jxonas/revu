@@ -2,11 +2,11 @@
 
 ;;; Commentary:
 
-;; Tests for the Export and the agent handoff.  Every test drives the
-;; commands in a review buffer over the fixture repository and asserts on
-;; what leaves revu: the markdown file on disk, byte for byte against the
-;; grammar the revdiff parser pins, and the kill ring the reviewer hands
-;; their agent.
+;; Tests for the Export, and the path and its contract.  Every test
+;; drives the commands in a review buffer over the fixture repository and
+;; asserts on what leaves revu: the markdown file on disk, byte for byte
+;; against the grammar the revdiff parser pins, and the kill ring the
+;; reviewer hands their agent.
 
 ;;; Code:
 
@@ -228,8 +228,8 @@ Review holding nothing but Annotations on itself is exactly that."
 (ert-deftest revu-export-says-what-it-dropped-in-the-message-that-stays ()
   "The drop count reaches the reviewer, not just the *Messages* log.
 A second `message' in the same command wipes the first from the echo
-area, so a count echoed before the handoff is a count nobody reads.  It
-travels with the handoff instead -- and not onto the kill ring, which
+area, so a count echoed before the path and its contract is a count nobody
+reads.  It travels with them instead -- and not onto the kill ring, which
 carries the path and the contract and nothing else."
   (revu-fixture-in-repo root
     (let (echoed)
@@ -396,7 +396,7 @@ that the line is there."
 (ert-deftest revu-export-writes-where-it-is-told-to ()
   "A destination other than the one beside the Sidecar is written instead."
   (revu-fixture-in-repo root
-    (let ((elsewhere (expand-file-name "handoff.md" root)))
+    (let ((elsewhere (expand-file-name "elsewhere.md" root)))
       (with-current-buffer (revu-diff-worktree nil "worktree")
         (revu-fixture-goto-line-matching "^\\+beta two staged$")
         (revu-annotate-line "note" "Somewhere else")
@@ -415,21 +415,21 @@ the rules invents its own."
     (let (echoed)
       (with-current-buffer (revu-diff-worktree nil "worktree")
         (revu-fixture-goto-line-matching "^\\+beta two staged$")
-        (revu-annotate-line "note" "Something to hand over")
+        (revu-annotate-line "note" "Something for the agent")
         (setq echoed (ert-with-message-capture messages
                        (revu-export)
                        messages)))
-      (let ((handoff (current-kill 0))
+      (let ((copied (current-kill 0))
             (file (expand-file-name ".revu/exports/worktree.md" root)))
-        (should (string-prefix-p file handoff))
+        (should (string-prefix-p file copied))
         (should (file-name-absolute-p file))
-        (should (string-suffix-p revu-export-agent-contract handoff))
-        (should (string-match-p "reply" handoff))
-        (should (string-match-p "ULID" handoff))
+        (should (string-suffix-p revu-export-agent-contract copied))
+        (should (string-match-p "reply" copied))
+        (should (string-match-p "ULID" copied))
         (should (string-match-p (regexp-quote file) echoed))))))
 
 (ert-deftest revu-sidecar-path-hands-the-agent-the-sidecar-and-the-contract ()
-  "The Sidecar is handed over the same way, path and contract together."
+  "The Sidecar goes the same way: the path and its contract together."
   (revu-fixture-in-repo root
     (with-current-buffer (revu-diff-worktree nil "worktree")
       (revu-sidecar-path))

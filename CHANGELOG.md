@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `W` copies the Annotations not yet handed over for an agent's chat:
+  the Source and the commit read, then each Annotation numbered, with
+  its Kind and the lines it is about quoted, Annotations on the Review as
+  a whole first. That copy is the Hand-off: it marks what it copied as
+  sent, so the next `W` copies only what was added or edited since, and
+  an edited Annotation keeps its number. `C-u W` copies every
+  Annotation. The buffer shows each number beside the Kind, a deleted
+  number is never given again, and the header counts the Annotations not
+  yet handed over. The Sidecar gains the optional `number` and `sent` on
+  an Annotation and `handed_off` and `next_number` on the Review; the
+  schema stays at 1.
 - `u` moves a range Review to a new tip and keeps its Annotations and
   Reviewed marks. A head typed as a name follows it without a prompt; a
   head typed as a commit id, a Review saved before the typed record, and
@@ -40,6 +51,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the changed files with a breakdown by status, and `Lines` the lines
   added and removed. The Ignored line adds the lines its hidden paths
   add and remove.
+
+### Changed
+
+- `W` no longer puts the revdiff markdown on the kill ring.
+  `revu-export-kill` still does, from `w` in the palette only, and `E`
+  is unchanged.
 
 ### Fixed
 
@@ -79,7 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   into the Sidecar and may append Annotations of its own; `revu-reload`
   shows both.
 - Export as revdiff markdown to `.revu/exports/`, or onto the kill ring,
-  with the hand-off contract an agent writes under.
+  with the path and its contract an agent writes under.
 - Reviews resumed by name derived from their Source, with `revu-open`,
   `revu-rename` and `revu-discard`.
 - A canonical keymap on top of `magit-section`, first-party evil bindings,

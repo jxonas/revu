@@ -115,3 +115,8 @@ _Avoid_: Integration, plugin, extension
 **Export**:
 A rendering of a Review in a consumer-facing format, such as revdiff markdown.
 _Avoid_: Output, dump, report
+
+**Hand-off**:
+The moment the reviewer copies Annotations for an agent's chat with `W`.
+Each Annotation copied is marked as sent and keeps the number it was given.
+_Avoid_: Send, submit, handoff (the path and its contract)

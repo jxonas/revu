@@ -70,7 +70,7 @@ nothing.  Keep the JSON valid, and preserve every field you do not \
 understand."
   "What an agent handed a Review has to be told before it writes to it.
 A broken Sidecar comes of an agent that was never told the rules, so the
-handoff carries them rather than the path alone (ADR-0007).")
+path and its contract go together rather than the path alone (ADR-0007).")
 
 (defconst revu-export--question-openers
   '("explain" "remind" "describe" "what is" "what are" "how does"
@@ -254,17 +254,17 @@ about the Annotations no rendering could carry, or nil."
     (cons (revu-export-text placements)
           (revu-export--dropped-note (revu-export-dropped placements)))))
 
-(defun revu-export--hand-off (path &optional note)
+(defun revu-export--copy-path (path &optional note)
   "Put PATH and the agent contract on the kill ring, and echo them.
-That pair is the whole handoff: where the file is, and what an agent
-writing to it may do.  NOTE, when there is one, is echoed above them and
-kept off the kill ring."
+The contract says what an agent writing to the file may do.  NOTE,
+when there is one, is echoed above them and kept off the kill ring."
   (let ((text (concat path "\n\n" revu-export-agent-contract)))
     (kill-new text)
-    ;; NOTE is echoed with the handoff rather than before it.  A separate
-    ;; `message' would be wiped from the echo area by this one inside the
-    ;; same command, which is no way to tell a reviewer their feedback was
-    ;; dropped.  Only the path and the contract go to the kill ring.
+    ;; NOTE is echoed with the path and its contract rather than before
+    ;; them.  A separate `message' would be wiped from the echo area by
+    ;; this one inside the same command, which is no way to tell a
+    ;; reviewer their feedback was dropped.  Only the path and its
+    ;; contract go to the kill ring.
     (message "%s" (if note (concat note "\n\n" text) text))
     text))
 
@@ -300,19 +300,19 @@ nothing was written"))
         (make-directory (file-name-directory file) t)
         (let ((coding-system-for-write 'utf-8-unix))
           (write-region text nil file nil 'silent))
-        (revu-export--hand-off file note)
+        (revu-export--copy-path file note)
         file))))
 
 ;;;###autoload
 (defun revu-export-kill ()
   "Put this Review\\='s revdiff markdown on the kill ring, and write nothing.
-The other sink of the one rendering (ADR-0006\\='s amendment), for the
-pull request, the chat or the prompt the reviewer is about to paste it
-into.  It is a command of its own rather than a mode of `revu-export'
-so that the two hand-offs -- a path with the agent contract, and a body
--- are never confused for one another.  Return the markdown copied, or
-nil when the Review says nothing revdiff can carry: an empty kill would
-put the reviewer\\='s last one out of reach for nothing."
+The other sink of the one rendering (ADR-0006\\='s amendment), for
+revdiff\\='s own tools; an agent\\='s chat takes `revu-hand-off'.  It is
+a command of its own rather than a mode of `revu-export' so that the
+two copies -- the path and its contract, and a body -- are never
+confused for one another.  Return the markdown copied, or nil when the
+Review says nothing revdiff can carry: an empty kill would put the
+reviewer\\='s last one out of reach for nothing."
   (interactive)
   (let* ((rendering (revu-export--rendering))
          (text (car rendering))
@@ -331,11 +331,11 @@ nothing was copied"))
 
 ;;;###autoload
 (defun revu-sidecar-path ()
-  "Hand this Review's Sidecar to an agent: its path and the contract.
-The Sidecar is the richer of the two things a reviewer can hand over --
-it carries every Annotation, and it is where an agent writes its Reply."
+  "Copy this Review\\='s Sidecar path and its contract, for an agent.
+Unlike an Export, the Sidecar carries every Annotation and every Reply,
+and it is where an agent writes its Reply."
   (interactive)
-  (revu-export--hand-off (expand-file-name (revu-export--sidecar-file))))
+  (revu-export--copy-path (expand-file-name (revu-export--sidecar-file))))
 
 (provide 'revu-export)
 ;;; revu-export.el ends here

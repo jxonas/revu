@@ -154,7 +154,7 @@ up, `1` to `4` show levels, `q` buries the buffer. revu adds:
 | `k` | `x` | Delete the Annotation at point |
 | `r` | `r` | Toggle the Reviewed mark on the hunk or file at point |
 | `E` | `E` | Export the Review as revdiff markdown and hand the file to an agent |
-| `W` | `W` | Put the revdiff markdown on the kill ring instead |
+| `W` | `W` | Copy the Annotations not yet handed over, numbered and quoted, for an agent's chat (the Hand-off) |
 | `g` | `gr` | Reload the Sidecar and the Source, re-anchoring every Annotation |
 | `u` | `u` | Move a range Review to its new tip, keeping its Annotations and Reviewed marks |
 | `RET` | `RET` | Visit the line the Annotation or Source line at point refers to |
@@ -165,8 +165,9 @@ Under evil, `j`/`k` and the arrows move by visual line, `gj`/`gk` and
 `za`/`zo`/`zc`/`zr` fold. These are bound by revu itself, so the buffer
 behaves the same on bare evil, evil-collection and Doom.
 
-The palette, `?`, is the only way to reach four commands: `revu-force-write`,
-which writes over whatever an agent left in the Sidecar, and the three render
+The palette, `?`, is the only way to reach five commands: `revu-force-write`,
+which writes over whatever an agent left in the Sidecar, `revu-export-kill`,
+the revdiff copy only revdiff's own tools want, and the three render
 filters: hide what is reviewed, show only what is annotated, and hide what
 is ignored. It also
 lists `revu-annotate-line`, `-range`, `-hunk`, `-file` and `-review` for
@@ -300,13 +301,48 @@ what it wrote is garbage.
 Add `.revu/` to the project's `.gitignore`. It is personal working state,
 and revu never edits `.gitignore` for you.
 
+## Handing Annotations to an agent's chat
+
+`W` copies the Annotations you have not handed over yet, in a form made
+for pasting into an agent's chat. That copy is the Hand-off:
+
+```markdown
+Review of main..feature at ec4ec1f
+
+1. [change] the whole Review
+   Split this into two commits.
+
+2. [question] a.txt:20
+   > line 20 v1
+   Why not a constant?
+```
+
+The first line names the Source and the commit you read. Each item has a
+number, its Kind and the lines it is about, quoted, so the agent can
+answer "2: done" and find the line after the numbers shift. Annotations
+on the Review as a whole come first. A removed line gives its old line
+number, a file Annotation has no quote, a range longer than ten lines is
+shortened in the middle, and an orphaned Annotation quotes the text it
+was made on and says it was not found.
+
+Each Annotation keeps its number for good: the buffer shows it beside the
+Kind, and a deleted number is never given again. The next `W` copies only
+what you added since, and an Annotation whose body you edited, under the
+number it already has. `C-u W` copies every Annotation. With nothing to
+copy, `W` says so and leaves the kill ring and the Sidecar alone. The
+header counts the Annotations not yet handed over.
+
+`W` writes the Sidecar, so the write guard holds: when an agent changed
+the file since revu read it, `W` refuses, and your last kill stays where it
+was.
+
 ## Exporting as revdiff markdown
 
 `E` writes `.revu/exports/<name>.md` in the format
 [revdiff](https://github.com/umputun/revdiff) writes and its agent plugins
-read, and puts the path on the kill ring with the same hand-off contract.
-`W` puts the markdown itself on the kill ring for a pull request or a
-chat. The Review above exports as:
+read, and puts the path and its contract on the kill ring. `w` in the
+palette puts the markdown itself on the kill ring, for revdiff's own
+tools. The Review above exports as:
 
 ```markdown
 ## alpha.txt:3 (+)

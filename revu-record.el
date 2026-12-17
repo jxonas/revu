@@ -30,10 +30,12 @@
 ;;
 ;; A Review is `{schema, name, source, created, updated, annotations}'
 ;; and an Annotation is `{id, kind, target, anchor, body, created,
-;; updated}' with an optional `reply'.  The Annotation `id' is a ULID
-;; and is the identity: two Annotations may share a Target.  A Target is
-;; a tagged object -- `review', `file', `line' or `range' -- tagged the
-;; way a Source is, by its `kind' key.
+;; updated}' with an optional `reply', and, once handed over, a
+;; `number' and a `sent' mark.  A Review handed off records when, in
+;; `handed_off', and the number to give next, in `next_number'.  The
+;; Annotation `id' is a ULID and is the identity: two Annotations may
+;; share a Target.  A Target is a tagged object -- `review', `file',
+;; `line' or `range' -- tagged the way a Source is, by its `kind' key.
 
 ;;; Code:
 
@@ -441,9 +443,25 @@ understand -- are kept."
   (revu--put (revu--put-all annotation pairs)
              'updated (revu-timestamp time)))
 
+(defun revu-annotation-number (annotation)
+  "Return the number ANNOTATION was given at its first Hand-off, or nil."
+  (alist-get 'number annotation))
+
+(defun revu-annotation-sent (annotation)
+  "Return when ANNOTATION was last handed over, or nil.
+An Annotation never handed over has no mark, and neither has one whose
+body was edited since: the correction has not reached the agent."
+  (alist-get 'sent annotation))
+
 (defun revu-annotation-set-body (annotation body &optional time)
-  "Return ANNOTATION carrying BODY, stamped as updated at TIME."
-  (revu-annotation-update annotation `((body . ,body)) time))
+  "Return ANNOTATION carrying BODY, stamped as updated at TIME.
+A body that changes loses its sent mark and keeps its number, so the next
+Hand-off copies the correction again under the number the agent already
+knows (ADR-0006\\='s amendment)."
+  (let ((updated (revu-annotation-update annotation `((body . ,body)) time)))
+    (if (equal body (revu-annotation-body annotation))
+        updated
+      (assq-delete-all 'sent (copy-alist updated)))))
 
 ;;;; Reviews
 
@@ -498,6 +516,51 @@ and this is only the record it writes."
                       (revu--put source 'typed (revu--put typed 'head typed-head))
                     source))
        (updated . ,(revu-timestamp time))))))
+
+(defun revu-review-handed-off (review)
+  "Return when REVIEW was last handed off, or nil before its first Hand-off."
+  (alist-get 'handed_off review))
+
+(defun revu-review-next-number (review)
+  "Return the number REVIEW gives the next Annotation it first hands over.
+It is the counter the Review keeps, and never less than one past every
+number an Annotation carries, so a deleted number is never given again
+and neither is one an agent\\='s edit left behind the counter."
+  (apply #'max (or (alist-get 'next_number review) 1)
+         (mapcar (lambda (annotation)
+                   (1+ (or (revu-annotation-number annotation) 0)))
+                 (revu-review-annotations review))))
+
+(defun revu-review-hand-off (review ids &optional time)
+  "Return REVIEW with the Annotations identified by IDS handed over, at TIME.
+IDS are in copy order: each Annotation without a number gets the next
+one in that order, every one of them is marked as sent, and the Review
+records the Hand-off and the number to give next."
+  (let* ((stamp (revu-timestamp time))
+         (next (revu-review-next-number review))
+         (by-id (make-hash-table :test #'equal))
+         (handed (make-hash-table :test #'equal)))
+    (seq-doseq (annotation (revu-review-annotations review))
+      (unless (gethash (revu-annotation-id annotation) by-id)
+        (puthash (revu-annotation-id annotation) annotation by-id)))
+    (dolist (id ids)
+      (let ((annotation (gethash id by-id)))
+        (puthash id
+                 (revu--put-all
+                  annotation
+                  `((number . ,(or (revu-annotation-number annotation)
+                                   (prog1 next (setq next (1+ next)))))
+                    (sent . ,stamp)))
+                 handed)))
+    (revu--put-all
+     (revu--review-set-annotations
+      review
+      (mapcar (lambda (annotation)
+                (gethash (revu-annotation-id annotation) handed annotation))
+              (revu-review-annotations review))
+      time)
+     `((handed_off . ,stamp)
+       (next_number . ,next)))))
 
 (defun revu-review-annotations (review)
   "Return the Annotations of REVIEW, in ULID order."
@@ -655,6 +718,15 @@ Review."
     (revu--check (or (null reply) (stringp reply))
                  "annotations[%d] (%s) has a non-string reply"
                  index (revu-annotation-id annotation)))
+  (let ((number (assq 'number annotation)))
+    (revu--check (or (null number) (and (integerp (cdr number))
+                                        (> (cdr number) 0)))
+                 "annotations[%d] (%s) has a number that is not a positive integer"
+                 index (revu-annotation-id annotation)))
+  (let ((sent (assq 'sent annotation)))
+    (revu--check (or (null sent) (stringp (cdr sent)))
+                 "annotations[%d] (%s) has a sent mark that is not a timestamp"
+                 index (revu-annotation-id annotation)))
   (let* ((id (revu-annotation-id annotation))
          (target (revu-annotation-target annotation)))
     (revu--check (revu--object-p target)
@@ -701,7 +773,7 @@ any other malformed record."
 (defun revu-review-validate (review)
   "Signal unless REVIEW is a valid schema v1 Review; return REVIEW.
 A Sidecar is refused whole: one broken record refuses the file rather
-than being dropped, because silently losing an agent's answer is the
+than being dropped, because silently losing an agent\\='s answer is the
 failure this format exists to prevent."
   (revu--check (revu--object-p review) "the Sidecar is not a JSON object")
   (let ((schema (alist-get 'schema review)))
@@ -728,6 +800,12 @@ failure this format exists to prevent."
                       (stringp (alist-get 'base (cdr typed)))
                       (stringp (alist-get 'head (cdr typed))))
                  "the Sidecar's typed Revisions are not a base and a head"))
+  (let ((handed-off (assq 'handed_off review)))
+    (revu--check (or (null handed-off) (stringp (cdr handed-off)))
+                 "the Sidecar's handed_off is not a timestamp"))
+  (let ((next (assq 'next_number review)))
+    (revu--check (or (null next) (and (integerp (cdr next)) (> (cdr next) 0)))
+                 "the Sidecar's next_number is not a positive integer"))
   (revu--check (vectorp (revu-review-annotations review))
                "the Sidecar's annotations are not an array")
   (let ((index 0))

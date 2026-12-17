@@ -56,6 +56,7 @@
       (should (eq (key-binding (kbd "k")) 'revu-annotate-delete))
       (should (eq (key-binding (kbd "r")) 'revu-reviewed-toggle))
       (should (eq (key-binding (kbd "E")) 'revu-export))
+      (should (eq (key-binding (kbd "W")) 'revu-hand-off))
       (should (eq (key-binding (kbd "g")) 'revu-reload))
       (should (eq (key-binding (kbd "u")) 'revu-move-tip))
       (should (eq (key-binding (kbd "RET")) 'revu-visit))
@@ -213,6 +214,7 @@ evil-collection does for a magit-section buffer, bound by revu itself."
     (should (eq (keymap-lookup map "x") 'revu-annotate-delete))
     (should (eq (keymap-lookup map "r") 'revu-reviewed-toggle))
     (should (eq (keymap-lookup map "E") 'revu-export))
+    (should (eq (keymap-lookup map "W") 'revu-hand-off))
     (should (eq (keymap-lookup map "g r") 'revu-reload))
     (should (eq (keymap-lookup map "u") 'revu-move-tip))
     (should (eq (keymap-lookup map "RET") 'revu-visit))
@@ -297,6 +299,7 @@ motions, which have always moved by visual line themselves."
                              'revu-force-write
                              'revu-export
                              'revu-export-kill
+                             'revu-hand-off
                              'revu-visit
                              'revu-rename
                              'revu-move-tip
@@ -315,14 +318,18 @@ motions, which have always moved by visual line themselves."
                              'revu-file)
                        #'string<))))
 
-(ert-deftest revu-dispatch-is-the-only-way-to-three-commands ()
-  "Force-write and the two render filters are reachable through `?' alone.
-Writing over what an agent wrote is meant to cost a detour, and the
-filters are asked for too seldom to be worth a letter (ADR-0010)."
+(ert-deftest revu-dispatch-is-the-only-way-to-five-commands ()
+  "Five commands are reachable through `?' alone.
+They are force-write, the revdiff copy and the three render filters.
+Writing over what an agent wrote is meant to cost a detour, the revdiff
+copy is wanted only by revdiff\\='s own tools, and the filters are asked
+for too seldom to be worth a letter (ADR-0010)."
   (let ((evil (revu-keymap-test--evil-map)))
     (dolist (command '(revu-force-write
+                       revu-export-kill
                        revu-reviewed-toggle-hide-reviewed
-                       revu-reviewed-toggle-annotated-only))
+                       revu-reviewed-toggle-annotated-only
+                       revu-ignore-toggle))
       (should (memq command (revu-keymap-test--palette)))
       (should-not (where-is-internal command (list revu-mode-map)))
       (should-not (where-is-internal command (list evil))))))

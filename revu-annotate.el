@@ -190,6 +190,16 @@ range amendment)."
      (let ((base (revu-source-base source)))
        (and base path (revu-diff-show-file root base path))))))
 
+(defun revu-annotate--anchored-content (cache root source target path)
+  "Return the content an Anchor on TARGET is located in, or nil.
+That is the base blob of TARGET\\='s recorded path for a removed line,
+and PATH, where that path stands today, for any other.  CACHE, ROOT and
+SOURCE are as `revu-annotate--content-of' takes them."
+  (if (equal (revu-target-origin target) "removed")
+      (revu-annotate--base-content-of cache root source
+                                      (revu-target-path target))
+    (revu-annotate--content-of cache root source path)))
+
 (defun revu-annotate--resolved-path (recorded resolutions)
   "Return where RECORDED stands today, given RESOLUTIONS.
 A renamed path resolves to its new name; every other path is itself.
@@ -199,8 +209,8 @@ line is read from, so it has to keep saying where the line came from."
     (if (eq (car-safe resolution) 'renamed) (cdr resolution) recorded)))
 
 (defun revu-annotate--locate (annotation root source resolutions cache)
-  "Locate ANNOTATION against today's content.  Return (LINE END STATE).
-ROOT is the project root, SOURCE the Review's Source, RESOLUTIONS what
+  "Locate ANNOTATION against today\\='s content.  Return (LINE END STATE).
+ROOT is the project root, SOURCE the Review\\='s Source, RESOLUTIONS what
 became of each recorded path, and CACHE the content read so far.  LINE is
 the line the Annotation belongs on now, or nil when it was not found, and
 END the last line of a range, which only a range has; STATE is `fresh',
@@ -212,9 +222,8 @@ END the last line of a range, which only a range has; STATE is `fresh',
          (origin (revu-target-origin target))
          (anchor (revu-annotation-anchor annotation))
          (removed (equal origin "removed"))
-         (content (if removed
-                      (revu-annotate--base-content-of cache root source recorded)
-                    (revu-annotate--content-of cache root source path))))
+         (content (revu-annotate--anchored-content cache root source
+                                                   target path)))
     (pcase (revu-target-kind target)
       ((or "review" "file")
        (list nil nil (if (eq resolution 'deleted) 'orphaned 'fresh)))
@@ -276,6 +285,19 @@ is a lie as soon as the file is edited outside Emacs (ADR-0003)."
               :origin (revu-target-origin target)
               :state (nth 2 located))))
          (append annotations nil))))))
+
+(defun revu-annotate-located-content (root source placement cache)
+  "Return the content PLACEMENT\\='s Annotation was located in, or nil.
+ROOT is the project root, SOURCE the Review\\='s Source and CACHE a hash
+table one caller shares across Placements.  It is the content the
+Anchor ladder ran over: the base blob of the recorded path for a
+removed line, and the path as it stands today for any other.  A patch
+has none, since it anchors in nothing."
+  (unless (equal (revu-source-kind source) "patch")
+    (revu-annotate--anchored-content
+     cache root source
+     (revu-annotation-target (revu-render-placement-annotation placement))
+     (revu-render-placement-path placement))))
 
 ;;;; Asking the reviewer
 

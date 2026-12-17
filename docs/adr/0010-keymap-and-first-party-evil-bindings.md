@@ -82,3 +82,13 @@ has a key and not only a place in the palette. `u` is bound in the canonical
 map, in normal and motion states, and in the palette. In evil, `u` is undo,
 which a read-only render has nothing for, and it is no motion, so the rule
 above lets the letter stand in both maps.
+
+## Amendment: `W` is the chat Export, and the revdiff copy moves to `w` in the palette
+
+`W` now copies for an agent's chat (ADR-0006's amendment). It is the key a
+reviewer presses on every pass, while the revdiff copy is wanted only by
+revdiff's own tools. So `W` runs the chat Export in both maps and the palette,
+and `revu-export-kill` keeps a place in the palette alone, on `w`. The
+exception the `W` amendment above names still holds, for the same reason:
+`E` and `W` are the Export keys, and both keep their letters over evil's
+WORD motions.
