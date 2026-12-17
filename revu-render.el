@@ -445,17 +445,22 @@ KINDS is how many Annotations of each Kind the Review holds, as an alist
 in Kind order; ANSWERED how many of them carry a Reply and ORPHANED how
 many Anchors were not found again.
 
-REVIEWED is (READ TOTAL STALE) over the hunks of the whole Source, and
-for a plain file -- which has no hunks to divide it -- the one word its
+REVIEWED is (READ TOTAL STALE) over the hunks of the counted files, the
+Source\\='s files less the Ignored paths the buffer hides.  For a plain
+file -- which has no hunks to divide it -- it is the one word its
 Reviewed state is: `reviewed', `stale' or `unreviewed'.
 
-IGNORED is (HIDDEN . ANNOTATED): how many Ignored paths the buffer
-hides, and how many of those carry Annotations.  Nil while it hides none.
+SIZE is how big the counted files are, as `revu-diff-size' returns it,
+or nil for a plain file, which has no diff to measure.
+
+IGNORED is (HIDDEN ANNOTATED ADDED REMOVED): how many Ignored paths the
+buffer hides, how many of those carry Annotations, and the lines they
+add and remove.  Nil while it hides none.
 
 Everything here is decided before the render is called: this file draws a
 header and derives none of it, exactly as it draws a Reviewed glyph
 `revu-reviewed.el' decided."
-  name scratch source narrowing kinds answered orphaned reviewed ignored)
+  name scratch source narrowing size kinds answered orphaned reviewed ignored)
 
 (defconst revu-render--header-label-width 10
   "Columns a header label is padded to, colon included.
@@ -484,6 +489,30 @@ common to them."
           (when (revu-header-scratch header)
             (propertize " (scratch)" 'font-lock-face 'shadow))))
 
+(defun revu-render--line-counts (added removed)
+  "Return ADDED and REMOVED as the header writes a count of lines.
+The two numbers take the faces their lines take in the diff below."
+  (concat (propertize (format "+%d" added) 'font-lock-face 'diff-added)
+          " "
+          (propertize (format "\N{MINUS SIGN}%d" removed)
+                      'font-lock-face 'diff-removed)))
+
+(defun revu-render--header-files (size)
+  "Return the value the Files line carries for SIZE.
+The breakdown leaves out each status no file has, which keeps the line
+short."
+  (let* ((statuses (car size))
+         (total (apply #'+ (mapcar #'cdr statuses))))
+    (concat (format "%d changed" total)
+            (unless (zerop total)
+              (format " (%s)"
+                      (mapconcat (lambda (status)
+                                   (format "%d %s" (cdr status) (car status)))
+                                 (seq-remove (lambda (status)
+                                               (zerop (cdr status)))
+                                             statuses)
+                                 " \N{MIDDLE DOT} "))))))
+
 (defun revu-render--header-annotations (header)
   "Return the value the Annotations line of HEADER carries.
 The total is always there, so the line keeps its shape while the Review
@@ -509,11 +538,14 @@ because a Review with nothing answered should not have to say so."
 
 (defun revu-render--header-reviewed (header)
   "Return the value the Reviewed line of HEADER carries.
-The figure is over the whole Source and not over what is on screen: the
-view filters are a lens on a Source and never a change of Source, so how
-much is left to read cannot move when the reviewer hides what they have
-read.  A plain file says the one word it is in instead, for want of
-hunks to count."
+The figure is over the Source and not over what is on screen:
+hide-reviewed and annotated-only are a lens on a Source and never a
+change of Source, so how much is left to read cannot move when the
+reviewer hides what they have read.  Hidden Ignored paths are the one
+thing it leaves out, because ignoring a path says the Review is not
+about it -- the same reason the Files and Lines lines leave them out.  A
+plain file says the one word it is in instead, for want of hunks to
+count."
   (let ((reviewed (revu-header-reviewed header)))
     (if (consp reviewed)
         (pcase-let ((`(,read ,total ,stale) reviewed))
@@ -528,11 +560,15 @@ hunks to count."
 
 (defun revu-render--header-ignored (header)
   "Return the value the Ignored line of HEADER carries.
-The Annotations are counted because they are what hiding a path must not
-lose sight of: they are still in the Review, and in its Export, but no
-longer on screen."
-  (pcase-let ((`(,hidden . ,annotated) (revu-header-ignored header)))
-    (concat (format "%d %s hidden" hidden (revu-render--plural hidden "path"))
+The lines the hidden paths add and remove are drawn as the Lines line
+draws its own, so the two read as parts of one change.  The Annotations
+are counted because they are what hiding a path must not lose sight of:
+they are still in the Review, and in its Export, but no longer on
+screen."
+  (pcase-let ((`(,hidden ,annotated ,added ,removed) (revu-header-ignored header)))
+    (concat (format "%d %s hidden (" hidden (revu-render--plural hidden "path"))
+            (revu-render--line-counts added removed)
+            ")"
             (when (> annotated 0)
               (concat ", " (propertize (format "%d with Annotations" annotated)
                                        'font-lock-face 'warning))))))
@@ -556,6 +592,10 @@ on."
     (when (revu-header-narrowing header)
       (insert (revu-render--header-line
                "Narrowing" (string-join (revu-header-narrowing header) " "))))
+    (when-let* ((size (revu-header-size header)))
+      (insert (revu-render--header-line "Files" (revu-render--header-files size)))
+      (insert (revu-render--header-line
+               "Lines" (apply #'revu-render--line-counts (cdr size)))))
     (insert (revu-render--header-line
              "Annotations" (revu-render--header-annotations header)))
     (insert (revu-render--header-line

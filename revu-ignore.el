@@ -87,18 +87,33 @@ Source, and the result is nil too while nothing is HIDDEN."
       (and (not (member (revu-render-value-path value) hidden))
            (or (null keep-p) (funcall keep-p value annotated))))))
 
-(defun revu-ignore-figure (hidden placements)
+(defun revu-ignore-figure (hidden placements hidden-files)
   "Return the header figure for HIDDEN, the paths hidden for being Ignored.
-It is (COUNT . ANNOTATED): how many there are, and how many of them
-PLACEMENTS put an Annotation on.  Nil while nothing is hidden."
+It is (COUNT ANNOTATED ADDED REMOVED): how many there are, how many of
+them PLACEMENTS put an Annotation on, and how many lines HIDDEN-FILES,
+the files at those paths, add and remove.  Nil while nothing is hidden."
   (when hidden
-    (cons (length hidden)
-          (seq-count (lambda (path)
-                       (seq-find (lambda (placement)
-                                   (equal (revu-render-placement-path placement)
-                                          path))
-                                 placements))
-                     hidden))))
+    (pcase-let ((`(,_ ,added ,removed) (revu-diff-size hidden-files)))
+      (list (length hidden)
+            (seq-count (lambda (path)
+                         (seq-find (lambda (placement)
+                                     (equal (revu-render-placement-path placement)
+                                            path))
+                                   placements))
+                       hidden)
+            added removed))))
+
+(defun revu-ignore-split (hidden files)
+  "Split FILES by HIDDEN into (COUNTED . HIDDEN-FILES).
+COUNTED are the files whose path is not in HIDDEN, the ones a header
+counts, and HIDDEN-FILES the rest, each list in FILES order."
+  (let ((counted nil)
+        (hidden-files nil))
+    (dolist (file files)
+      (if (member (revu-diff-file-path file) hidden)
+          (push file hidden-files)
+        (push file counted)))
+    (cons (nreverse counted) (nreverse hidden-files))))
 
 ;;;###autoload
 (defun revu-ignore-toggle ()

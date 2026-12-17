@@ -71,6 +71,35 @@ the line's Origin, its number in the file that Origin counts in, and the
 diff's text for it, leading origin character included."
   header old-start new-start lines)
 
+;;;; The size of a diff
+
+(defconst revu-diff-statuses '("modified" "added" "deleted" "renamed")
+  "The statuses a parsed file can have, in the order a breakdown lists them.")
+
+(defun revu-diff-size (files)
+  "Return how big a diff made of FILES is.
+It is (STATUSES ADDED REMOVED): STATUSES is how many of FILES have each
+status, as an alist in `revu-diff-statuses' order, and ADDED and REMOVED
+count the added and removed lines across every hunk.  The count is read off
+the parse rather than asked of git, so a patch has one too.  A file with
+no hunks -- a binary file, a rename with no edits, a mode change -- is
+a changed file with no lines, as git counts it."
+  (let ((added 0)
+        (removed 0))
+    (dolist (file files)
+      (dolist (hunk (revu-diff-file-hunks file))
+        (dolist (line (revu-diff-hunk-lines hunk))
+          (pcase (car line)
+            ("added" (setq added (1+ added)))
+            ("removed" (setq removed (1+ removed)))))))
+    (list (mapcar (lambda (status)
+                    (cons status
+                          (seq-count (lambda (file)
+                                       (equal (revu-diff-file-status file) status))
+                                     files)))
+                  revu-diff-statuses)
+          added removed)))
+
 ;;;; Running git
 
 (defconst revu-diff--git-configuration

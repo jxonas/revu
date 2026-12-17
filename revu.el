@@ -237,12 +237,18 @@ read a second time.  IGNORED is the paths this render leaves out because
 `.review/ignore' matches them."
   (let* ((source (revu-review-source review))
          (name (revu-review-name review))
-         (annotations (append (revu-review-annotations review) nil)))
+         (annotations (append (revu-review-annotations review) nil))
+         ;; A hidden Ignored path is out of the figures that say how big
+         ;; the change is and how far along the reviewer is.
+         (split (revu-ignore-split ignored revu--files))
+         (counted (car split)))
     (revu-header-create
      :name name
      :scratch (revu-review-scratch-name-p name source)
      :source (revu--source-description source)
      :narrowing (revu-source-paths source)
+     :size (unless (equal (revu-source-kind source) "file")
+             (revu-diff-size counted))
      :kinds (mapcar (lambda (kind)
                       (cons kind
                             (seq-count
@@ -255,8 +261,8 @@ read a second time.  IGNORED is the paths this render leaves out because
                             (eq (revu-render-placement-state placement)
                                 'orphaned))
                           placements)
-     :reviewed (revu--header-reviewed review revu--files source)
-     :ignored (revu-ignore-figure ignored placements))))
+     :reviewed (revu--header-reviewed review counted source)
+     :ignored (revu-ignore-figure ignored placements (cdr split)))))
 
 (defun revu-render ()
   "Render the current review buffer from the state it carries.

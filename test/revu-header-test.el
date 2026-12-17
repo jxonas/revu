@@ -43,13 +43,17 @@ Nil when the header draws no such line."
       (let ((text (revu-fixture-render)))
         (should (string-prefix-p "Review:    worktree (scratch)\n" text))
         (should (string-match-p
-                 (concat "\\`Review: .*\nSource: .*\nAnnotations: .*\n"
-                         "Reviewed: .*\n\nmodified")
+                 (concat "\\`Review: .*\nSource: .*\nFiles: .*\nLines: .*\n"
+                         "Annotations: .*\nReviewed: .*\n\nmodified")
                  (replace-regexp-in-string "^\\([A-Za-z]+:\\) +" "\\1 " text))))
       (should (equal (revu-header-test--line "Source")
                      (format "worktree vs %s Baseline"
                              (revu-fixture-git-output root "rev-parse" "--short"
                                                       "HEAD"))))
+      (should (equal (revu-header-test--line "Files")
+                     "4 changed (2 modified \N{MIDDLE DOT} 1 deleted \N{MIDDLE DOT} 1 renamed)"))
+      (should (equal (revu-header-test--line "Lines")
+                     "+2 \N{MINUS SIGN}4"))
       (should (equal (revu-header-test--line "Annotations") "0"))
       (should (equal (revu-header-test--line "Reviewed") "0/3 hunks")))))
 
@@ -60,6 +64,8 @@ Nil when the header draws no such line."
     (with-current-buffer (revu-buffer-name "plain")
       (should (equal (revu-header-test--line "Review") "plain"))
       (should (equal (revu-header-test--line "Source") "file README.md"))
+      (should-not (revu-header-test--line "Files"))
+      (should-not (revu-header-test--line "Lines"))
       (should (equal (revu-header-test--line "Reviewed") "unreviewed"))
       (revu-fixture-goto-line-matching "^# Fixture$")
       (revu-reviewed-toggle)
@@ -106,7 +112,8 @@ it has rather than refusing to draw."
 That is the digest prefix its Review is named for, so the header and the
 name cannot disagree about which diff is on screen."
   (revu-fixture-in-repo root
-    (let ((text (revu-fixture-git-output root "diff" "main..feature")))
+    (let ((text (revu-fixture-git-output root "diff" "main..feature"))
+          (patch-size nil))
       (with-temp-buffer
         (insert text)
         (revu-diff-buffer (current-buffer)))
@@ -115,7 +122,15 @@ name cannot disagree about which diff is on screen."
                              (revu-source-patch text)))
         (should (equal (revu-header-test--line "Source")
                        (format "patch %s"
-                               (revu-patch-digest-prefix (revu-source-patch text)))))))))
+                               (revu-patch-digest-prefix (revu-source-patch text)))))
+        (setq patch-size (list (revu-header-test--line "Files")
+                               (revu-header-test--line "Lines"))))
+      ;; A patch is sized from its own text, and matches the range it came from.
+      (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
+        (should (car patch-size))
+        (should (equal (list (revu-header-test--line "Files")
+                             (revu-header-test--line "Lines"))
+                       patch-size))))))
 
 (ert-deftest revu-header-shows-a-narrowing-only-when-there-is-one ()
   "A narrowed Source is a different Source, and the header tells them apart."
@@ -123,7 +138,10 @@ name cannot disagree about which diff is on screen."
     (with-current-buffer (revu-diff-worktree nil "full")
       (should-not (revu-header-test--line "Narrowing")))
     (with-current-buffer (revu-diff-worktree nil "narrow" (list "alpha.txt"))
-      (should (equal (revu-header-test--line "Narrowing") "alpha.txt")))))
+      (should (equal (revu-header-test--line "Narrowing") "alpha.txt"))
+      (should (string-match-p "^Narrowing: .*\nFiles: .*\nLines: .*\nAnnotations:"
+                              (revu-fixture-render)))
+      (should (equal (revu-header-test--line "Files") "1 changed (1 modified)")))))
 
 (ert-deftest revu-header-badges-only-the-scratch-bucket ()
   "The badge mirrors what `revu-open' offers: a named Review is not scratch."
@@ -183,21 +201,26 @@ name cannot disagree about which diff is on screen."
 
 ;;;; The Reviewed figure
 
-(ert-deftest revu-header-counts-the-whole-source-whatever-the-filters-leave-out ()
-  "A view filter is a lens on a Source and never a change of Source.
+(ert-deftest revu-header-figures-hold-under-hide-reviewed-and-annotated-only ()
+  "Hide-reviewed and annotated-only are a lens on a Source, not a change of it.
 Hiding what has been read cannot make the reviewer look further along
-than they are."
+than they are, nor the change smaller than it is."
   (revu-fixture-in-repo root
     (with-current-buffer (revu-diff-staged "staged")
       (should (equal (revu-header-test--line "Reviewed") "0/2 hunks"))
       (revu-fixture-goto-line-matching "^modified +beta\\.txt$")
       (revu-reviewed-toggle)
       (should (equal (revu-header-test--line "Reviewed") "1/2 hunks"))
-      (revu-reviewed-toggle-hide-reviewed)
-      (should-not (string-match-p "beta\\.txt" (revu-fixture-render)))
-      (should (equal (revu-header-test--line "Reviewed") "1/2 hunks"))
-      (revu-reviewed-toggle-annotated-only)
-      (should (equal (revu-header-test--line "Reviewed") "1/2 hunks")))))
+      (let ((size (list (revu-header-test--line "Files")
+                        (revu-header-test--line "Lines"))))
+        (revu-reviewed-toggle-hide-reviewed)
+        (should-not (string-match-p "beta\\.txt" (revu-fixture-render)))
+        (should (equal (revu-header-test--line "Reviewed") "1/2 hunks"))
+        (revu-reviewed-toggle-annotated-only)
+        (should (equal (revu-header-test--line "Reviewed") "1/2 hunks"))
+        (should (equal (list (revu-header-test--line "Files")
+                             (revu-header-test--line "Lines"))
+                       size))))))
 
 (ert-deftest revu-header-counts-the-hunks-that-changed-since-they-were-read ()
   "Rework told from new work is the whole point of the stale count."
@@ -216,14 +239,18 @@ than they are."
       (should (equal (revu-header-test--line "Reviewed") "0/3 hunks, 1 stale")))))
 
 (ert-deftest revu-header-faces-the-labels-and-the-figures-that-want-attention ()
-  "The labels are the eye\='s way down the header; the values are plain.
-The two figures that are not plain are the ones a reviewer must not read
-past: what they read and lost, and what they read and has changed."
+  "The labels are the eye\\='s way down the header; most values are plain.
+The line counts take the faces of the lines they count.  The warning
+figures tested here are two a reviewer must not read past: what they
+read and lost, and what they read and has changed."
   (revu-fixture-in-repo root
     (with-current-buffer (revu-diff-worktree nil nil)
       (should (eq (revu-fixture-face-on-screen "^Review:") 'revu-header-label))
       (should (eq (revu-fixture-face-on-screen "(scratch)") 'shadow))
       (should-not (revu-fixture-face-on-screen "0/3 hunks"))
+      (should-not (revu-fixture-face-on-screen "4 changed"))
+      (should (eq (revu-fixture-face-on-screen "\\+2") 'diff-added))
+      (should (eq (revu-fixture-face-on-screen "\N{MINUS SIGN}4") 'diff-removed))
       (revu-fixture-goto-line-matching "^\\+alpha seven in the worktree$")
       (revu-reviewed-toggle))
     (revu-fixture-write-file

@@ -21,9 +21,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hidden paths and the ones among them with Annotations, `i` in the
   palette shows them again, and `revu-hide-ignored` turns the default off.
   The Sidecar and the Export still hold every path.
+- The header of a diff Review says how big the change is: `Files` counts
+  the changed files with a breakdown by status, and `Lines` the lines
+  added and removed. The Ignored line adds the lines its hidden paths
+  add and remove.
 
 ### Fixed
 
+- While Ignored paths are hidden, `Reviewed` leaves them out, as
+  `Files` and `Lines` do. The hunk total used to count the hunks on
+  paths the ignore list says are not worth reading, so it could not
+  reach its end without them.
 - A malformed Sidecar is refused with the right line and column on
   Emacs 29 and 31 as well as 30. Each signals `json-parse-error` with
   differently shaped data, so the place is now counted from the offset,

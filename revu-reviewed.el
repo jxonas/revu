@@ -292,13 +292,15 @@ answers -- three of five hunks read is neither reviewed nor untouched."
                   (length digests))))))))
 
 (defun revu-reviewed-totals (review files)
-  "Return how much of FILES REVIEW records as read, over the whole Source.
+  "Return how much of FILES REVIEW records as read.
 It is (READ TOTAL STALE): the hunks matching a mark, the hunks there are,
 and the hunks that were read and have changed since.  Every hunk of every
-file takes part, whatever the buffer\\='s view filters are leaving out --
-a filter is a lens on a Source and not a change of Source, so hiding what
-has been read cannot make the figure move.  A plain-file Source has no
-hunks to be counted in and is asked `revu-reviewed-state' instead.
+file in FILES takes part, whatever hide-reviewed and annotated-only are
+leaving out -- those are a lens on a Source and not a change of Source,
+so hiding what has been read cannot make the figure move.  The header
+passes the Source\\='s files less the Ignored paths the buffer hides.  A
+plain-file Source has no hunks to be counted in and is asked
+`revu-reviewed-state' instead.
 
 The walk is over the files themselves and never over section values,
 because a value has to be looked up again in every file there is: asking

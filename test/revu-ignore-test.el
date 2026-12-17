@@ -157,7 +157,7 @@ An untracked file, which only the worktree holds, is matched too."
       (match-string-no-properties 1))))
 
 (ert-deftest revu-ignore-header-counts-what-is-hidden ()
-  "The header says how many paths are hidden and how many carry Annotations."
+  "The header counts the hidden paths, their lines and those with Annotations."
   (revu-fixture-in-repo root
     (revu-ignore-test--ignore root "alpha.txt" "beta.txt")
     (with-current-buffer (revu-diff-worktree nil "worktree")
@@ -167,7 +167,54 @@ An untracked file, which only the worktree holds, is matched too."
       (revu-annotate-file "note" "About beta")
       (revu-ignore-toggle)
       (should (equal (revu-ignore-test--header "Ignored")
-                     "2 paths hidden, 1 with Annotations")))))
+                     "2 paths hidden (+2 \N{MINUS SIGN}2), 1 with Annotations")))))
+
+(ert-deftest revu-ignore-header-leaves-hidden-paths-out-of-the-size-and-progress ()
+  "Hidden Ignored paths are out of Files, Lines and Reviewed; shown, they count.
+Ignoring a path says the Review is not about it, so the figures that say
+how big the change is and how far along the reviewer is leave it out."
+  (revu-fixture-in-repo root
+    (revu-ignore-test--ignore root "alpha.txt" "beta.txt")
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      ;; The ignore list is itself an untracked file of the worktree.
+      (should (equal (revu-ignore-test--header "Files")
+                     (concat "3 changed (1 added \N{MIDDLE DOT} 1 deleted "
+                             "\N{MIDDLE DOT} 1 renamed)")))
+      (should (equal (revu-ignore-test--header "Lines") "+2 \N{MINUS SIGN}2"))
+      (should (equal (revu-ignore-test--header "Reviewed") "0/2 hunks"))
+      (should (equal (revu-ignore-test--header "Ignored")
+                     "2 paths hidden (+2 \N{MINUS SIGN}2)"))
+      (revu-ignore-toggle)
+      (should (equal (revu-ignore-test--header "Files")
+                     (concat "5 changed (2 modified \N{MIDDLE DOT} 1 added "
+                             "\N{MIDDLE DOT} 1 deleted \N{MIDDLE DOT} 1 renamed)")))
+      (should (equal (revu-ignore-test--header "Lines") "+4 \N{MINUS SIGN}4"))
+      (should (equal (revu-ignore-test--header "Reviewed") "0/4 hunks"))
+      (should-not (revu-ignore-test--header "Ignored")))))
+
+(ert-deftest revu-ignore-header-leaves-marks-on-hidden-paths-out-of-reviewed ()
+  "A mark or a stale hunk on a hidden path counts in neither part of Reviewed."
+  (revu-fixture-in-repo root
+    (revu-ignore-test--ignore root "alpha.txt")
+    (let ((revu-hide-ignored nil))
+      (with-current-buffer (revu-diff-worktree nil "worktree")
+        (revu-fixture-goto-line-matching "^\\+alpha seven in the worktree$")
+        (revu-reviewed-toggle)
+        ;; The ignore list is itself an untracked file of the worktree.
+        (should (equal (revu-ignore-test--header "Reviewed") "1/4 hunks"))
+        (revu-ignore-toggle)
+        (should (equal (revu-ignore-test--header "Reviewed") "0/3 hunks"))))
+    (revu-fixture-write-file
+     root "alpha.txt"
+     (replace-regexp-in-string "alpha four" "alpha four edited"
+                               (revu-fixture-file-contents root "alpha.txt")
+                               t t))
+    (with-current-buffer (revu-buffer-name "worktree")
+      (revu-reload)
+      (should (equal (revu-ignore-test--header "Reviewed") "0/3 hunks"))
+      (revu-ignore-toggle)
+      (should (equal (revu-ignore-test--header "Reviewed")
+                     "0/4 hunks, 1 stale")))))
 
 (ert-deftest revu-ignore-header-leaves-the-line-off-when-nothing-is-hidden ()
   "A Review with no Ignored path draws no line for them."

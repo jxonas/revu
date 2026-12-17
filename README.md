@@ -183,6 +183,26 @@ as it is now. An Annotation is shown as `fresh` when its line is where it
 was, `moved` when it was found elsewhere, and `orphaned` when it was not
 found at all.
 
+### The header
+
+The top of a review buffer names the Review and its Source, and says how
+big the change is and how far along you are:
+
+```
+Review:    worktree-vs-main
+Source:    worktree vs 264c352 Scope the rule
+Files:     15 changed (12 modified · 2 added · 1 renamed)
+Lines:     +1204 −312
+Annotations: 0
+Reviewed:  24/310 hunks, 7 stale
+Ignored:   23 paths hidden (+9120 −40)
+```
+
+`Files` and `Lines` are counted from the diff itself, so a pasted patch
+has them too, and a binary file or a pure rename is a changed file with
+no lines. A plain-file Review has neither. Hiding reviewed hunks or
+showing only annotated ones changes none of these figures.
+
 ### Reviewed marks
 
 `r` marks the hunk at point as read, collapses it and moves on to the
@@ -196,8 +216,13 @@ exported.
 A repository can list the paths not worth reading in `.review/ignore`, in
 gitignore syntax. It is the ignore list legu keeps. A Review of a diff
 hides the files it matches: lockfiles, generated code, vendored trees. The
-header says how many paths are hidden and how many of those carry
-Annotations, and `i` in the palette shows them again.
+header says how many paths are hidden, how many lines they add and remove,
+and how many of them carry Annotations. `i` in the palette shows them
+again.
+
+While Ignored paths are hidden, the header's size and progress figures
+leave them out: `Files`, `Lines` and `Reviewed` count only the paths
+worth reading. Shown again, they count like any other path.
 
 Hiding is a view, not a Narrowing. The Sidecar and the Review name are
 unchanged, and an Export still carries the Annotations on a hidden path.
