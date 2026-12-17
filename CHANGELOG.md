@@ -95,6 +95,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `C-u E` on a Review with nothing to export no longer deletes the
+  file you named. Only an Export at the default destination,
+  `.revu/exports/<review>.md`, is deleted.
 - A range Review locates its Annotations in its head, not in the files
   on disk. With another branch checked out, an Annotation was drawn as
   moved and exported with the disk's line number, and one on a file the

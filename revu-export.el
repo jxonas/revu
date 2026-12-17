@@ -284,23 +284,26 @@ DESTINATION is the file to write; interactively a prefix argument asks
 for one, and otherwise it is `.revu/exports/<review>.md', overwritten
 every time.  Return the file written, or nil when the Review says nothing
 revdiff can carry -- an empty Export is no file at all, because every
-plugin reads an empty one as a review with nothing to say."
+plugin reads an empty one as a review with nothing to say.  An empty
+Export deletes an earlier one at `.revu/exports/<review>.md', and leaves
+a file at any other DESTINATION as it is: revu may never have written it."
   (interactive (list (when current-prefix-arg
                        (read-file-name "Export the Review to: "))))
   (let* ((rendering (revu-export--rendering))
          (text (car rendering))
-         (file (expand-file-name
-                (or destination
-                    (revu-export-file-name
-                     (revu-review-name (revu-review)) default-directory)))))
+         (default (revu-export-file-name
+                   (revu-review-name (revu-review)) default-directory))
+         (file (expand-file-name (or destination default))))
     (let ((note (cdr rendering)))
       (if (string-empty-p text)
           (progn
             ;; An earlier Export of this Review is now a lie -- the
             ;; feedback it carries has been withdrawn -- and an agent
             ;; handed the path would act on it.  Leaving no file is the
-            ;; truthful empty Export, so a stale one has to go.
-            (when (file-exists-p file)
+            ;; truthful empty Export, so a stale one has to go.  Only
+            ;; from the default destination: a file the reviewer named
+            ;; may be one revu never wrote.
+            (when (and (string= file default) (file-exists-p file))
               (delete-file file))
             (message "%s" (revu-export--said-with
                            note "This Review says nothing revdiff can carry; \

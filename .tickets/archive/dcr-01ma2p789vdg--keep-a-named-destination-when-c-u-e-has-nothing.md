@@ -1,25 +1,26 @@
 ---
 id: dcr-01ma2p789vdg
 title: Keep a named destination when C-u E has nothing to export
-status: open
+status: closed
 type: bug
 priority: 3
 mode: afk
 created: '2026-12-17T19:03:48.789133095Z'
-updated: '2026-12-17T20:53:02.715409081Z'
+updated: '2026-12-17T20:56:29.881884399Z'
+closed: '2026-12-17T20:56:29.881884399Z'
 tags:
 - settled
 links:
 - dcr-01ma28gnxmzg
 acceptance:
 - title: With a named destination that holds a file and a Review with nothing revdiff can carry, revu-export returns nil, leaves the file's contents unchanged and echoes "nothing was written" (test beside revu-export-writes-where-it-is-told-to)
-  done: false
+  done: true
 - title: At the default destination .revu/exports/<review>.md, an empty Export still deletes a stale Export, whether the destination is defaulted or named as that path
-  done: false
+  done: true
 - title: The revu-export docstring says an empty Export deletes only the file at the default destination
-  done: false
+  done: true
 - title: eldev compile, eldev lint and eldev test -B are clean
-  done: false
+  done: true
 ---
 
 ## Description
@@ -65,3 +66,8 @@ Trial (scratch worktree detached at b78408b, removed after):
 - New test `revu-export-takes-back-a-stale-export-named-by-its-own-path` passes with the patch.
 - `eldev compile` clean, `eldev lint` "Linters have no complaints", `eldev test -B` 461 of 461 as expected (459 on the base plus the two new tests). The docstring apostrophe grep from standards.md finds nothing in the two files.
 
+## Notes
+
+**2026-12-17T20:56:29.881884399Z**
+
+An empty Export now deletes a file only at the default destination .revu/exports/<review>.md, defaulted or named; a named destination keeps its file, revu-export returns nil and says nothing was written. Two tests beside revu-export-writes-where-it-is-told-to, the revu-export docstring, and a CHANGELOG Fixed entry.

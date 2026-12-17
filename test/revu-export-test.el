@@ -407,6 +407,40 @@ that the line is there."
         (should (equal (buffer-string)
                        "## beta.txt:2 (+)\nSomewhere else\n"))))))
 
+(ert-deftest revu-export-leaves-a-named-destination-alone-when-the-review-says-nothing ()
+  "An empty Export deletes only the file revu writes by default.
+A destination the reviewer named may be a file revu never wrote, so a
+Review with nothing to say leaves it as it was and says nothing was
+written."
+  (revu-fixture-in-repo root
+    (let ((elsewhere (expand-file-name "elsewhere.md" root))
+          echoed)
+      (with-temp-file elsewhere
+        (insert "The reviewer's own notes\n"))
+      (with-current-buffer (revu-diff-worktree nil "worktree")
+        (setq echoed (ert-with-message-capture messages
+                       (should-not (revu-export elsewhere))
+                       messages)))
+      (should (string-match-p "nothing was written" echoed))
+      (with-temp-buffer
+        (insert-file-contents elsewhere)
+        (should (equal (buffer-string) "The reviewer's own notes\n"))))))
+
+(ert-deftest revu-export-takes-back-a-stale-export-named-by-its-own-path ()
+  "A destination named as the default path counts as the default one.
+The file there is the Export revu wrote, so an empty Export takes it
+back just as `E' without a prefix argument does."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      (revu-fixture-goto-line-matching "^\\+beta two staged$")
+      (revu-annotate-line "change" "Say this differently")
+      (should (revu-export))
+      (revu-fixture-goto-line-matching "Say this differently")
+      (revu-annotate-delete)
+      (should-not (revu-export (expand-file-name ".revu/exports/worktree.md"
+                                                 root))))
+    (should-not (revu-export-test--exported root "worktree"))))
+
 (ert-deftest revu-export-hands-the-agent-the-file-and-the-contract ()
   "The Export puts its absolute path and the agent contract on the kill ring.
 The path alone is what breaks a Sidecar: an agent that was never told
