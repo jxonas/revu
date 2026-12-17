@@ -114,6 +114,13 @@ Source, with its own Review, from the full one over the same Revisions; no
 Narrowing means every path.
 _Avoid_: Filter, file selection, scope
 
+**View filter**:
+A switch in one review buffer that leaves sections out of the render: hide
+what is Reviewed, only what is annotated, hide the Ignored paths, and only
+what changed since the Hand-off. Never persisted. The Source stays whole, so
+unlike a Narrowing a View filter makes no other Review.
+_Avoid_: Narrowing, scope, toggle
+
 **Bridge**:
 An opt-in door from another tool's own commands into a Review, mapping what
 that tool was about to show onto a Source. The magit Bridge is the only one.
