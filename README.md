@@ -373,6 +373,33 @@ kept diff is missing or cannot be read, revu says so once and opens the
 Review without the comparison. `revu-rename` moves the kept diff with
 the Review, and `revu-discard` deletes it.
 
+### The second pass
+
+A Review lasts for the whole exchange with an agent, not for one pass:
+
+1. Annotate the diff, then press `W` and paste the copy into the agent's
+   chat. That is the Hand-off.
+2. The agent answers in its chat and changes the code. When it commits on
+   the branch of a range Review whose head you typed as a name, `g`
+   reloads the Review and the header's `Head` line says the branch moved;
+   press `u` to move the Review to the new tip. In a worktree or staged
+   Review, `g` reloads what changed.
+3. Read what is new: the marked lines, the `new` and `changed` hunks, and
+   the `Hand-off` line of the header.
+4. Check the Annotations the agent touched first. An Annotation you
+   handed over and have not settled is **touched** when its lines have
+   changed since the Hand-off: its text is no longer on its line, a line
+   in its range is new, or it can no longer be found. Its heading says
+   `touched`, beside its `fresh`, `moved` or `orphaned` state, and the
+   header counts it. An Annotation whose line is the same is not touched,
+   even when the line moved. Annotations on a file or on the whole Review,
+   ones you have not handed over, and settled ones are never touched.
+5. Settle with `S` each Annotation the agent dealt with. Touched does not
+   mean settled: revu never settles anything itself.
+6. Annotate what is still wrong and press `W` again. It copies only what
+   you added or edited since the last Hand-off, and keeps the new diff to
+   compare the next pass with.
+
 ## Exporting as revdiff markdown
 
 `E` writes `.revu/exports/<name>.md` in the format

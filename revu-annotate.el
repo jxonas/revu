@@ -52,6 +52,7 @@
 (require 'revu-record)
 (require 'revu-render)
 (require 'revu-sidecar)
+(require 'revu-since)
 
 ;; The review buffer's state and its render live in `revu.el', which
 ;; requires this file; naming them here would be a loading cycle.
@@ -253,12 +254,45 @@ END the last line of a range, which only a range has; STATE is `fresh',
            (list (car-safe (car located)) (cdr-safe (car located))
                  (cdr located))))))))
 
-(defun revu-annotate-placements (review root)
+(defun revu-annotate--touched-p (annotation located content path since)
+  "Return non-nil when ANNOTATION is touched since the Hand-off.
+Only an Annotation on a line or a range, handed over and not settled,
+can be touched.  It is touched when its Anchor was orphaned, its text
+is no longer at the line LOCATED puts it on, or one of its lines is new
+since the Hand-off.  LOCATED is (LINE END STATE) as
+`revu-annotate--locate' returns it, CONTENT what it was located in, PATH
+the path it belongs to now, and SINCE the comparison with the Hand-off,
+or nil when there is none."
+  (let* ((target (revu-annotation-target annotation))
+         (anchor (revu-annotation-anchor annotation))
+         (line (nth 0 located))
+         (end (nth 1 located)))
+    (and (revu-annotation-sent annotation)
+         (not (revu-annotation-settled annotation))
+         (member (revu-target-kind target) '("line" "range"))
+         (or (eq (nth 2 located) 'orphaned)
+             (and anchor content
+                  (not (revu-anchor-text-at-p content anchor line end)))
+             (and since line
+                  ;; SINCE keys a new line as added or removed.  A context
+                  ;; line is numbered in today's file, as an added line is.
+                  (let ((origin (if (equal (revu-target-origin target) "removed")
+                                    "removed"
+                                  "added")))
+                    (seq-some (lambda (number)
+                                (revu-since-line-new-p since path number origin))
+                              (number-sequence line (or end line)))))))))
+
+(defun revu-annotate-placements (review root &optional since)
   "Return where every Annotation of REVIEW renders under ROOT.
 Each is a `revu-render-placement': the Annotation, the path it belongs to
-now, the line the Anchor was re-located to, its Origin, and the state
-derived for it.  Nothing here is written to the Sidecar; a stored state
-is a lie as soon as the file is edited outside Emacs (ADR-0003)."
+now, the line the Anchor was re-located to, its Origin, the state
+derived for it, and whether it is touched since the Hand-off.  SINCE is
+the comparison with the Hand-off that says which lines are new, or nil
+when there is none; without it an Annotation is touched only when its
+text has gone from its line or its Anchor was orphaned.  Nothing here
+is written to the Sidecar; a stored state is a lie as soon as the file
+is edited outside Emacs \(ADR-0003)."
   (let ((annotations (revu-review-annotations review)))
     (when (> (seq-length annotations) 0)
       (let* ((source (revu-review-source review))
@@ -275,15 +309,23 @@ is a lie as soon as the file is edited outside Emacs (ADR-0003)."
          (lambda (annotation)
            (let* ((target (revu-annotation-target annotation))
                   (recorded (revu-target-path target))
+                  (path (revu-annotate--resolved-path recorded resolutions))
                   (located (revu-annotate--locate annotation root source
                                                   resolutions cache)))
              (revu-render-placement-create
               :annotation annotation
-              :path (revu-annotate--resolved-path recorded resolutions)
+              :path path
               :line (nth 0 located)
               :end (nth 1 located)
               :origin (revu-target-origin target)
-              :state (nth 2 located))))
+              :state (nth 2 located)
+              :touched (revu-annotate--touched-p
+                        annotation located
+                        ;; Read once already, by the ladder: this is the
+                        ;; cache's copy.
+                        (revu-annotate--anchored-content cache root source
+                                                         target path)
+                        path since))))
          (append annotations nil))))))
 
 (defun revu-annotate-located-content (root source placement cache)

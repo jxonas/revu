@@ -329,9 +329,9 @@ word it is in instead (ADR-0011)."
 (defun revu--header (review placements ignored)
   "Return the `revu-header' the current review buffer opens with.
 PLACEMENTS is where this render put the Annotations of REVIEW, so the
-orphaned figure counts what the reviewer is looking at and no file is
-read a second time.  IGNORED is the paths this render leaves out because
-`.review/ignore' matches them."
+touched and orphaned figures count what the reviewer is looking at and
+no file is read a second time.  IGNORED is the paths this render leaves
+out because `.review/ignore' matches them."
   (let* ((source (revu-review-source review))
          (name (revu-review-name review))
          (annotations (append (revu-review-annotations review) nil))
@@ -358,6 +358,7 @@ read a second time.  IGNORED is the paths this render leaves out because
                           (not (or (revu-annotation-sent annotation)
                                    (revu-annotation-settled annotation))))
                         annotations)
+     :touched (seq-count #'revu-render-placement-touched placements)
      :settled (seq-count #'revu-annotation-settled annotations)
      :orphaned (seq-count (lambda (placement)
                             (eq (revu-render-placement-state placement)
@@ -375,7 +376,8 @@ from today's file content on every render and never persisted.  Return
 the Placements the render was built from, so that a caller with
 something to say about them does not read every file a second time."
   (let* ((review (revu-review))
-         (placements (revu-annotate-placements review default-directory))
+         (placements (revu-annotate-placements review default-directory
+                                               revu--since))
          (ignored (revu-ignore-hidden-paths (revu-review-source review)
                                             default-directory)))
     (revu-render-diff revu--files

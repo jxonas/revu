@@ -134,3 +134,8 @@ _Avoid_: Send, submit, handoff (the path and its contract)
 Said of a line, or of the hunk holding it, that the diff at the Hand-off did
 not have. Derived, never persisted.
 _Avoid_: Changed, fresh (an Anchor state)
+
+**Touched**:
+A handed-over, unsettled Annotation whose lines have changed since the
+Hand-off. Derived, never persisted.
+_Avoid_: Stale, outdated, moved (an Anchor state)

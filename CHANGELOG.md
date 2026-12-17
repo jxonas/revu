@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- After a Hand-off, an Annotation that was handed over, is not settled,
+  and whose lines have changed since is touched: its heading says
+  `touched` beside its Anchor state, and the header counts it. Its lines
+  have changed when its text is no longer on its line, a line in its
+  range is new since the Hand-off, or it is orphaned. An Annotation whose
+  line only moved is not touched, and neither is one on a file or on the
+  whole Review. Only the reviewer settles: touched does not settle.
+  README describes the second pass from start to finish.
 - After a Hand-off, a worktree, staged or range Review marks what is new
   since: a bar in front of each line the diff at the Hand-off did not
   have, `new` or `changed` on the heading of each hunk new or changed

@@ -276,5 +276,20 @@ instead would report a line the reviewer never annotated."
           number)
      number)))
 
+(defun revu-anchor-text-at-p (content anchor line &optional end)
+  "Return non-nil when the text ANCHOR was taken on is at LINE of CONTENT.
+For a range ANCHOR, its first line must be at LINE and its last at END.
+Re-location finds a line by its neighbours once its own text was
+rewritten, so a located line need not be the line the Anchor recorded;
+this says whether it still is, to the character."
+  (let* ((lines (revu-anchor--lines content))
+         (at (lambda (point number)
+               (and number (<= 1 number)
+                    (equal (nth (1- number) lines) (revu-anchor-line point))))))
+    (if (revu-anchor-range-p anchor)
+        (and (funcall at (revu-anchor-start anchor) line)
+             (funcall at (revu-anchor-end anchor) end))
+      (funcall at anchor line))))
+
 (provide 'revu-anchor)
 ;;; revu-anchor.el ends here

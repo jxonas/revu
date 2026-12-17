@@ -1,28 +1,29 @@
 ---
 id: dcr-01ma28rm9er8
 title: Flag Annotations whose lines changed since the Hand-off
-status: open
+status: closed
 type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:38.036060951Z'
-updated: '2026-12-17T18:14:59.927903924Z'
+updated: '2026-12-17T18:24:42.724207722Z'
+closed: '2026-12-17T18:24:42.724207722Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: A handed-over Annotation whose line the agent edited is flagged as touched, and one whose line is the same is not, even when it moved
-  done: false
+  done: true
 - title: An edit in the middle of a range flags its Annotation
-  done: false
+  done: true
 - title: Unsent and settled Annotations are never flagged, nor are those on a file or the whole Review
-  done: false
+  done: true
 - title: The header counts touched Annotations
-  done: false
+  done: true
 - title: 'One test covers the whole exchange: annotate, copy, commit on the branch, move the tip, see what is new and touched, settle, add an Annotation, and copy only that one'
-  done: false
+  done: true
 - title: GLOSSARY gains Touched, and README describes the second pass from start to finish
-  done: false
+  done: true
 - title: eldev test -B, eldev lint and eldev compile are clean
-  done: false
+  done: true
 deps:
 - dcr-01ma28rjej76
 - dcr-01ma28rk9zxk
@@ -113,3 +114,9 @@ Trial (2026-12-17, scratch worktree detached at 893e7f9, removed after; the patc
 - Carried forward from the old Decisions: every line and the G4 approval verbatim; none retired.
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
+
+## Notes
+
+**2026-12-17T18:24:42.724207722Z**
+
+Touched Annotations ship: a handed-over, unsettled line or range Annotation whose text left its line, whose range holds a line new since the Hand-off, or that was orphaned says touched beside its Anchor state, and the header counts them. GLOSSARY gains Touched, README the second pass, and one test covers the whole exchange.

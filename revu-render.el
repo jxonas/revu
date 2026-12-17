@@ -153,8 +153,9 @@ new work."
 (defface revu-new-since
   '((t :inherit diff-indicator-added))
   "Face of the mark on a line new since the Hand-off, and of a hunk\\='s state.
-The mark is a glyph and the state a word, so neither rests on this face
-alone."
+It is also the face of `touched' on an Annotation\\='s heading and of
+the touched count in the header.  The mark is a glyph and the rest are
+words, so none of them rests on this face alone."
   :group 'revu)
 
 (defface revu-moved
@@ -220,11 +221,13 @@ either of them.")
 ANNOTATION is the record, PATH the file it belongs to today, LINE the
 line its Anchor was re-located to and ORIGIN that line's Origin, and
 STATE is `fresh', `moved' or `orphaned'.  END is the last line of a
-range, re-located on its own; only a range Target has one.  An
-Annotation on the Review has no PATH, and one that was not found again
-has no LINE: it renders under the heading of its file, or at the top of
-the buffer when its file is not in the Source at all."
-  annotation path line end origin state)
+range, re-located on its own; only a range Target has one.  TOUCHED is
+non-nil when the Annotation is touched: handed over, not settled, and
+its lines have changed since the Hand-off.  An Annotation on the Review
+has no PATH, and one that was not found again has no LINE: it renders
+under the heading of its file, or at the top of the buffer when its file
+is not in the Source at all."
+  annotation path line end origin state touched)
 
 ;; The `revu' customization group is defined in `revu.el', which is
 ;; loaded after this file; a group is only a symbol either way.
@@ -391,10 +394,11 @@ a Reviewed mark."
 (defun revu-render-annotation (placement)
   "Insert the Annotation of PLACEMENT as a section of its own.
 The heading names the Kind the reviewer chose, the number the Annotation
-was handed over under, if it was, and the state derived for the Anchor,
-and the body under it is the section\\='s content, so `TAB' folds it away
-like any other section.  An agent\\='s Reply follows the body it
-answers, in a face of its own.
+was handed over under, if it was, whether it is touched since the
+Hand-off, and the state derived for the Anchor, and the body under it
+is the section\\='s content, so `TAB' folds it away like any other
+section.  An agent\\='s Reply follows the body it answers, in a face of
+its own.
 
 A settled Annotation says so in its heading and is drawn folded, all of
 it in `revu-settled', so what is left to deal with stands out.  The
@@ -419,6 +423,8 @@ open, as with any fold of their own."
                               (funcall face-for 'revu-annotation-heading)))
                 (when settled
                   (propertize " settled" 'font-lock-face 'revu-settled))
+                (when (revu-render-placement-touched placement)
+                  (propertize " touched" 'font-lock-face 'revu-new-since))
                 (when state
                   (propertize (format " [%s]" state)
                               'font-lock-face
@@ -518,8 +524,9 @@ that spans every path.
 KINDS is how many Annotations of each Kind the Review holds, as an alist
 in Kind order; ANSWERED how many of them carry a Reply, UNSENT how many
 of those not settled have not been handed over since they were made or
-last edited, SETTLED how many the reviewer has settled, and ORPHANED how
-many Anchors were not found again.
+last edited, TOUCHED how many are touched since the Hand-off, SETTLED
+how many the reviewer has settled, and ORPHANED how many Anchors were
+not found again.
 
 REVIEWED is (READ TOTAL STALE) over the hunks of the counted files, the
 Source\\='s files less the Ignored paths the buffer hides.  For a plain
@@ -544,8 +551,8 @@ Hand-off to compare with.
 Everything here is decided before the render is called: this file draws a
 header and derives none of it, exactly as it draws a Reviewed glyph
 `revu-reviewed.el' decided."
-  name scratch source narrowing moved size kinds answered unsent settled
-  orphaned reviewed ignored since)
+  name scratch source narrowing moved size kinds answered unsent touched
+  settled orphaned reviewed ignored since)
 
 (defconst revu-render--header-label-width 10
   "Columns a header label is padded to, colon included.
@@ -614,12 +621,16 @@ because a Review with nothing answered should not have to say so."
                                " \N{MIDDLE DOT} "))
          (answered (revu-header-answered header))
          (unsent (or (revu-header-unsent header) 0))
+         (touched (or (revu-header-touched header) 0))
          (settled (or (revu-header-settled header) 0))
          (orphaned (revu-header-orphaned header)))
     (concat (number-to-string total)
             (unless (string-empty-p breakdown) (format " (%s)" breakdown))
             (when (> answered 0) (format ", %d answered" answered))
             (when (> unsent 0) (format ", %d not handed over" unsent))
+            (when (> touched 0)
+              (concat ", " (propertize (format "%d touched" touched)
+                                       'font-lock-face 'revu-new-since)))
             (when (> settled 0) (format ", %d settled" settled))
             (when (> orphaned 0)
               (concat ", " (propertize (format "%d orphaned" orphaned)
