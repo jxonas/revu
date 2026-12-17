@@ -6,7 +6,7 @@ type: bug
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:35.928953898Z'
-updated: '2026-12-17T16:10:45.378908872Z'
+updated: '2026-12-17T16:17:59.887265983Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: With another branch checked out and lines shifted above the Target, a range Annotation is drawn on its line as fresh and exported with the head's line number
@@ -23,6 +23,8 @@ acceptance:
   done: false
 - title: eldev test -B, eldev lint and eldev compile are clean
   done: false
+tags:
+- settled
 ---
 
 ## Description
@@ -35,10 +37,28 @@ A range Review reads its content from its own head, whatever is checked out. For
 
 Visiting is the exception, because it opens the file on disk. RET takes the line as it is in the head and re-locates it into the file on disk with the existing Anchor search, following a rename. When it finds nothing it says so and leaves point where it is.
 
+Out:
+
+- A staged Review still locates its Annotations on disk. The spec's point 1 keeps staged Sources unchanged.
+- The Ignored-path list is still read from the worktree. It is the repository's present setting, not a Placement, and `revu-diff-ignored-paths` reads it from the worktree on purpose.
+- A file the branch added and then renamed is followed after `u`, not here: dcr-01ma2cap2epj.
+
 ### Decisions
 
 - This is point 1 of the spec's implementation decisions. Every consumer of a Placement gets it without knowing about it, the revdiff Export included.
 - It reverses ADR-0004 for ranges, which asks about the worktree on purpose, and narrows ADR-0003 and ADR-0006: for a range, "today" is its head. Amend all three here.
+
+- The current content of a range path is `git show <head>:<path>`, read once per path per load through the existing cache in `revu-annotate`. Anchor taking (`revu-annotate--head-content`) already reads the head and does not change.
+- Path resolution for a range lives in `revu-diff-resolve-paths`: a path is missing when one `git ls-tree -r -z --name-only <head> -- <paths>` does not list it, and `git diff -M --name-status <base> <head>` names its rename or deletion. Worktree and staged Sources keep `<base>` against the disk, plain files follow no rename, and a patch asks nothing.
+- Visiting re-locates in `revu-annotate` (the module that reads content), behind one function the keymap calls with the path and line as the head has them. It takes a fresh Anchor on that line of the head blob and searches the file on disk with `revu-anchor-locate`, the same ladder a load uses. A rename since the head is found by `git diff -M --name-status <head>` against the worktree. Every other Source visits as before.
+- The ladder's context rung counts: a head line that the disk holds rewritten, with the same neighbours, is found and visited, as a moved Anchor is on load. RET stays put only when the ladder finds nothing; the message says the line is not in the file on disk.
+- Cost: a range load now runs one `git ls-tree` and one `git show` per annotated path, in place of file reads. Not measured; the render cost test runs a worktree Review and is unchanged.
+- The range test `revu-anchor-follows-a-rename-made-after-a-range-s-head` asserts the reversed ADR-0004 behaviour. It is rewritten to assert that a rename made on disk after the head leaves the path present. No worktree, staged, patch or plain-file test changes.
+- Class sweep. Class: every place that reads a path's current content or existence from the disk for a Source whose content is not the disk. Searches: `grep -n -E "file-regular-p|file-exists-p|insert-file-contents|find-file" revu*.el`, and the callers of `revu-annotate-placements`, `revu-diff-resolve-paths` and the `revu-target` property. Mechanism: the smallest fix at each site. The class-wide alternative, one "content of a Source" function that every reader uses, is noted only.
+  - in: `revu-annotate--content-of` (Placement content, and the current side of a removed line); `revu-diff-resolve-paths` and `revu-diff--name-status-arguments`; `revu-visit--file` (both RET paths).
+  - in, with no change: render, header figures (orphaned count), the resume message, `revu-export--rendering` (Export and kill ring). They all read Placements.
+  - out: staged current content (spec point 1, quoted under Out); `revu-diff-ignored-paths` (deliberately reads the worktree); `revu--file-content` and `revu--plain-file` (a plain-file Source is the disk, ADR-0011); `revu-sidecar`/`revu-export` existence checks (revu's own state files); Reviewed-mark digests (taken from the diff's file content, never the disk).
+- Trial (scratch worktree at 64096a6, removed): every criterion passed through the real commands. New tests: `revu-export-locates-a-range-in-its-head-not-on-disk` (fresh, line 3, exported `## alpha.txt:3 (+)` with two lines put in above on main's disk), `revu-export-keeps-a-range-file-the-disk-does-not-hold` (alpha.txt deleted from disk, still fresh), `revu-visit-re-locates-a-range-line-on-disk` and `revu-visit-re-locates-a-range-annotation-on-disk` (line 5 on disk), `revu-visit-follows-a-range-file-renamed-on-disk` (alpha-moved.txt line 5), `revu-visit-stays-put-on-a-range-line-the-disk-lacks` (message, point unchanged). Also the ADR text above, ADR-0010's sentence and a CHANGELOG Fixed entry. `eldev test -B`: 374/374. `eldev lint`: no complaints. `eldev compile`: clean. Patch: /tmp/refine-dcr-01ma28rj6ss2-trial.patch (applies with `git apply --check` at 64096a6).
 
 Settled by the user in the revu /iris session (2026-12-17T16:09Z, "all as recommended"), approving the ADR amendment drafts and the answers on /home/jonasrodrigues/wikis/revu/mandates/2026-12-17-land-review-again-epic-report.md:
 
@@ -99,4 +119,5 @@ Settled by the user in the revu /iris session (2026-12-17T16:09Z, "all as recomm
 - Also amend the RET bullet of `docs/adr/0010-keymap-and-first-party-evil-bindings.md` with exactly this sentence: "For a range, the line is re-located in the file on disk (ADR-0003's amendment)."
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
+
 
