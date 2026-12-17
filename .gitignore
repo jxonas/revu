@@ -20,3 +20,4 @@ Eldev-local
 
 # revu review state (the sidecar the package writes; users of revu are told to ignore it too)
 .revu/
+/CLAUDE.local.md
