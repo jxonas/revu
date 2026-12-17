@@ -480,6 +480,25 @@ is only the record it writes."
   (revu--put-all review `((name . ,name)
                           (updated . ,(revu-timestamp time)))))
 
+(defun revu-review-move-tip (review head typed-head name &optional time)
+  "Return the range REVIEW moved to the commit HEAD and called NAME, at TIME.
+TYPED-HEAD is the new tip as the reviewer gave it.  It replaces the typed
+head only where the Source records what was typed: a Source written
+before the typed record gains none, because nothing says how its base
+was typed.  Every other field of the Source, an agent\\='s own included,
+stays where it was; the base never moves (ADR-0005\\='s amendment).
+Moving the files a new NAME is filed under is for `revu-move-tip' to do,
+and this is only the record it writes."
+  (let* ((source (revu--put (revu-review-source review) 'head head))
+         (typed (alist-get 'typed source)))
+    (revu--put-all
+     review
+     `((name . ,name)
+       (source . ,(if typed
+                      (revu--put source 'typed (revu--put typed 'head typed-head))
+                    source))
+       (updated . ,(revu-timestamp time))))))
+
 (defun revu-review-annotations (review)
   "Return the Annotations of REVIEW, in ULID order."
   (alist-get 'annotations review))

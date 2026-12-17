@@ -241,6 +241,18 @@ elsewhere rather than quietly following it."
                      "left behind\n"))
       (should (file-exists-p (revu-review-test--sidecar-file root "worktree"))))))
 
+(ert-deftest revu-rename-refuses-a-name-whose-buffer-is-taken ()
+  "A buffer already under the new name is found before either file moves."
+  (revu-fixture-in-repo root
+    (let ((in-the-way (get-buffer-create (revu-buffer-name "beta-rework"))))
+      (unwind-protect
+          (with-current-buffer (revu-diff-worktree nil "worktree")
+            (should-error (revu-rename "beta-rework") :type 'user-error)
+            (should (equal (buffer-name) (revu-buffer-name "worktree"))))
+        (kill-buffer in-the-way)))
+    (should (file-exists-p (revu-review-test--sidecar-file root "worktree")))
+    (should-not (file-exists-p (revu-review-test--sidecar-file root "beta-rework")))))
+
 (ert-deftest revu-rename-refuses-under-the-write-guard ()
   "A Sidecar an agent wrote to since revu read it is not moved out from under it."
   (revu-fixture-in-repo root

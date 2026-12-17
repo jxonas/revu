@@ -74,3 +74,11 @@ the other two, and it is asked for about as seldom: it is on by default,
 and turned off to look at a lockfile, not to review with. So it lives in
 the palette on `i` and has no key in either map, for the reason the other
 two have none.
+
+## Amendment: `u` moves a range to its new tip
+
+Moving the tip (ADR-0005's amendment) is how every second pass starts, so it
+has a key and not only a place in the palette. `u` is bound in the canonical
+map, in normal and motion states, and in the palette. In evil, `u` is undo,
+which a read-only render has nothing for, and it is no motion, so the rule
+above lets the letter stand in both maps.

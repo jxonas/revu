@@ -57,6 +57,7 @@
       (should (eq (key-binding (kbd "r")) 'revu-reviewed-toggle))
       (should (eq (key-binding (kbd "E")) 'revu-export))
       (should (eq (key-binding (kbd "g")) 'revu-reload))
+      (should (eq (key-binding (kbd "u")) 'revu-move-tip))
       (should (eq (key-binding (kbd "RET")) 'revu-visit))
       (should (eq (key-binding (kbd "?")) 'revu-dispatch)))))
 
@@ -213,6 +214,7 @@ evil-collection does for a magit-section buffer, bound by revu itself."
     (should (eq (keymap-lookup map "r") 'revu-reviewed-toggle))
     (should (eq (keymap-lookup map "E") 'revu-export))
     (should (eq (keymap-lookup map "g r") 'revu-reload))
+    (should (eq (keymap-lookup map "u") 'revu-move-tip))
     (should (eq (keymap-lookup map "RET") 'revu-visit))
     (should (eq (keymap-lookup map "?") 'revu-dispatch))
     (should (eq (keymap-lookup map "q") 'quit-window))
@@ -297,6 +299,7 @@ motions, which have always moved by visual line themselves."
                              'revu-export-kill
                              'revu-visit
                              'revu-rename
+                             'revu-move-tip
                              'revu-open
                              'revu-discard
                              ;; Starting a Review is a command a Review is

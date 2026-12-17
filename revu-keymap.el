@@ -26,8 +26,9 @@
 ;; `TAB' and `S-TAB' fold, `n' and `p' walk sections, `M-n' and `M-p'
 ;; walk siblings, `^' goes up, `1'-`4' show levels, `q' buries the
 ;; buffer.  revu adds `a' to annotate, `e' to edit, `k' to delete, `r' to
-;; toggle a Reviewed mark, `E' to Export, `g' to reload, `RET' to visit
-;; what point is on, and `?' for the palette.
+;; toggle a Reviewed mark, `E' to Export, `g' to reload, `u' to move a
+;; range to its new tip, `RET' to visit what point is on, and `?' for the
+;; palette.
 ;;
 ;; `a' annotates whatever point is on and nothing wider: a selection is a
 ;; range, a Source line is a line, a file heading is that file, and the
@@ -71,6 +72,7 @@
 (declare-function revu-reload "revu")
 (declare-function revu-force-write "revu")
 (declare-function revu-rename "revu")
+(declare-function revu-move-tip "revu")
 (declare-function revu-open "revu")
 (declare-function revu-discard "revu")
 
@@ -179,6 +181,7 @@ are laid on top of it (ADR-0010)."
   "E" #'revu-export
   "W" #'revu-export-kill
   "g" #'revu-reload
+  "u" #'revu-move-tip
   "RET" #'revu-visit
   "?" #'revu-dispatch)
 
@@ -191,8 +194,9 @@ motion evil users rely on, and moved where it is: `x' deletes rather than
 `k', `gr' reloads rather than `g', and walking and folding go under `g'
 and `z' where evil-collection puts them for a magit-section buffer.  The
 two Export sinks keep `E' and `W' over evil's WORD motions: a render
-nobody edits is not read a WORD at a time.  No initial state is set: the
-buffer stays in normal state like any other.
+nobody edits is not read a WORD at a time.  `u' moves a range to its new
+tip over evil\\='s undo, which a read-only render has nothing for.  No
+initial state is set: the buffer stays in normal state like any other.
 
 `j', `k', `<down>' and `<up>' are the visual-line motions rather than
 evil's logical-line ones.  Going up onto a collapsed section, a logical
@@ -218,6 +222,7 @@ same for magit's own buffers, and only for those."
                     (kbd "E") #'revu-export
                     (kbd "W") #'revu-export-kill
                     (kbd "gr") #'revu-reload
+                    (kbd "u") #'revu-move-tip
                     (kbd "RET") #'revu-visit
                     (kbd "?") #'revu-dispatch
                     (kbd "q") #'quit-window
@@ -276,6 +281,7 @@ the reviewer already knows the key for is not a palette."
    ["Go"
     ("RET" "visit the Target" revu-visit)]]
   [["This Review"
+    ("u" "move to a new tip" revu-move-tip)
     ("N" "rename" revu-rename)
     ("O" "open another" revu-open)
     ("D" "discard" revu-discard)]

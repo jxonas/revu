@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `u` moves a range Review to a new tip and keeps its Annotations and
+  Reviewed marks. A head typed as a name follows it without a prompt; a
+  head typed as a commit id, a Review saved before the typed record, and
+  a prefix argument ask for the tip and offer `HEAD`. A Review still
+  under the name derived from what was typed is renamed after its new
+  ends, with its Sidecar, Export and buffer; a name the reviewer chose,
+  and the name of a Review saved before the typed record, are kept. It is
+  `u` in evil's normal and motion states too, and in the palette.
 - The header of a range Review says when the name typed as its head has
   moved: a `Head` line counts the commits it is ahead, or says it was
   rewritten after an amend or a rebase. It is looked up on open and on

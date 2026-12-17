@@ -1,36 +1,37 @@
 ---
 id: dcr-01ma28rjej76
 title: Move a range Review to a new tip with u
-status: open
+status: closed
 type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:36.169036788Z'
-updated: '2026-12-17T16:55:38.742906147Z'
+updated: '2026-12-17T17:10:27.392485532Z'
+closed: '2026-12-17T17:10:27.392485532Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: After a commit on feature, u on a main..feature Review shows the new diff with its Annotations re-located and the marks on unchanged hunks still holding
-  done: false
+  done: true
 - title: u works the same after the tip was amended
-  done: false
+  done: true
 - title: u on a..b asks for the tip, offers HEAD, and renames the Review to a..c with its Sidecar, Export and buffer
-  done: false
+  done: true
 - title: A Review the reviewer named keeps its name, and so does one with no typed record
-  done: false
+  done: true
 - title: A prefix argument asks for a tip on a followed head too
-  done: false
+  done: true
 - title: u says so and changes nothing when the tip has not moved, when the Source is not a range, and when the new tip differs from the base by nothing
-  done: false
+  done: true
 - title: u refuses when another Review already has the new name, naming it, and leaves both as they were
-  done: false
+  done: true
 - title: With the Sidecar changed on disk, u refuses under the write guard
-  done: false
+  done: true
 - title: The header's notice is gone after the move
-  done: false
+  done: true
 - title: u is in both maps and the palette, ADR-0005 and ADR-0010 are amended, and README and CHANGELOG describe it
-  done: false
+  done: true
 - title: eldev test -B, eldev lint and eldev compile are clean
-  done: false
+  done: true
 deps:
 - dcr-01ma28rj6ss2
 - dcr-01ma28rjac5d
@@ -184,3 +185,12 @@ Trial (2026-12-17, scratch worktree detached at e5f3fce, removed after):
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
 
+## Notes
+
+**2026-12-17T17:06:51.631503070Z**
+
+proposed amendment (cold skeptic, landing): with a prefix argument, 'not moved' compares only the commit, so C-u u to another name at the recorded commit (git branch other feature; C-u u other on main..feature) is refused and the Review cannot switch to following a new branch until it gains a commit. Option: under ASK, treat the tip as moved when the typed head differs, (or (not ask) (equal typed-head (revu-source-typed-head source))). Code kept to the Decision's order as written; every criterion met.
+
+**2026-12-17T17:10:27.392485532Z**
+
+u moves a range Review to a new tip (revu-move-tip), keeping Annotations and Reviewed marks; renames a Review still under its derived name, with its Sidecar, Export and buffer; revu-rename shares the name and file-move helpers and now refuses a taken buffer name. ADR-0005 and ADR-0010 amended, README and CHANGELOG updated.

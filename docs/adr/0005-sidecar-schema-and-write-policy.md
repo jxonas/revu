@@ -295,3 +295,34 @@ holds: reload and reopening never move the Review. The header only says that
 it could move.
 
 No schema bump: the record is optional, and an older reader keeps it untouched.
+
+## Amendment: `u` moves a range to a new tip, and nothing else does
+
+The record decides, and a Review does not move under its Annotations. That
+stands. What changes is that the reviewer can now change the record on
+purpose. A range Review lasts for the whole exchange with an agent, and the
+agent moves the tip. Starting a new Review for each pass left the Annotations
+and Reviewed marks behind in the old one. So one command, on `u`, moves a range
+Review to a new tip, and nothing else moves a tip: reload and reopening still
+read the record as it stands.
+
+A followed head that has moved goes where its name points now, with no prompt.
+A fixed head, or a Sidecar with no typed record, asks for the tip and offers
+`HEAD`. A prefix argument asks for the tip on any range, so work that changed
+branch can be followed. The base never moves. The typed record takes the new
+tip as it was given. Annotations re-locate against the new head, and a
+Reviewed mark holds wherever a hunk's content did not change, because the
+mark is a digest (ADR-0009).
+
+The new diff is taken before anything is written, so a refusal leaves the
+Review, its files and its buffer as they were. `u` refuses, and says why, for:
+a Source that is not a range, a tip that has not moved, a new tip that differs
+from the base by nothing, a new name another Review already has, and a
+Sidecar changed on disk (ADR-0007's write guard).
+
+The name follows the tip only when the reviewer never chose it. A Review still
+called by the name derived from what was typed takes the name derived from its
+new ends, and its files and buffer move as `revu-rename` moves them. So `a..b`
+becomes `a..c`, and `main..feature` keeps its name. A name the reviewer chose
+is kept, and so is the name of a Review with no typed record, since nothing
+says what was typed.

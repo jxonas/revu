@@ -156,6 +156,7 @@ up, `1` to `4` show levels, `q` buries the buffer. revu adds:
 | `E` | `E` | Export the Review as revdiff markdown and hand the file to an agent |
 | `W` | `W` | Put the revdiff markdown on the kill ring instead |
 | `g` | `gr` | Reload the Sidecar and the Source, re-anchoring every Annotation |
+| `u` | `u` | Move a range Review to its new tip, keeping its Annotations and Reviewed marks |
 | `RET` | `RET` | Visit the line the Annotation or Source line at point refers to |
 | `?` | `?` | The palette: every command, including the ones with no key |
 
@@ -211,6 +212,20 @@ that name points somewhere else: `feature is 2 commits ahead`, or
 the Review is opened and when it is reloaded. A head typed as a commit
 id, a branch that no longer exists, and a Review saved by an older revu
 get no `Head` line.
+
+`u` moves the Review to the new tip, and nothing else does. A head typed
+as a name goes where the name points now. A head typed as a commit id,
+and a Review saved by an older revu, ask for the tip and offer `HEAD`,
+which is recorded as the commit it names. A prefix argument asks on any
+range. The base never moves. Annotations are re-located against the new
+tip, and Reviewed marks hold on every hunk that did not change. A Review
+still called by the name derived from what was typed is renamed after
+its new ends, so `a..b` becomes `a..c` and `main..feature` stays as it
+is; a name you chose is kept, and so is the name of a Review saved by an
+older revu. `u` changes nothing, and says why, on a Review that is not a
+range, when the tip has not moved, when the new tip differs from the
+base by nothing, when another Review or buffer already has the new name,
+and when an agent changed the Sidecar since revu read it.
 
 ### Reviewed marks
 

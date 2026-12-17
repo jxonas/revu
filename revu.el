@@ -430,6 +430,33 @@ Review the rename meant to keep would be the one that went missing."
     (user-error "%s is no name for a Review: it names a file, not a path"
                 (if (string-empty-p name) "The empty string" name))))
 
+(defun revu--check-name-free (name)
+  "Signal a `user-error' naming what is in the way when NAME is taken.
+The Sidecar and the Export are checked: a Review that keeps its Export
+is not moved on top of one somebody left behind.  So is the buffer the
+name would take, which may be another project\\='s Review: a buffer that
+cannot be renamed is found before any file moves."
+  (dolist (taken (list (revu-sidecar-file-name name default-directory)
+                       (revu-export-file-name name default-directory)))
+    (when (file-exists-p taken)
+      (user-error "There is already a Review called %s: %s" name taken)))
+  (when (get-buffer (revu-buffer-name name))
+    (user-error "There is already a buffer called %s" (revu-buffer-name name))))
+
+(defun revu--move-review-files (old name)
+  "Move this buffer\\='s Review files from the name OLD to NAME.
+The Sidecar moves, and so does the Export when there is one, and the
+buffer\\='s Sidecar points at the new file.  The caller has checked the
+write guard and that NAME is free."
+  (let ((file (revu-sidecar-file-name name default-directory))
+        (export (revu-export-file-name old default-directory))
+        (renamed (revu-export-file-name name default-directory)))
+    (rename-file (revu-sidecar-file revu--sidecar) file)
+    (when (file-exists-p export)
+      (make-directory (file-name-directory renamed) t)
+      (rename-file export renamed))
+    (setf (revu-sidecar-file revu--sidecar) file)))
+
 (defun revu-rename (name)
   "Rename this Review to NAME, moving its Sidecar and its Export with it.
 The decision to keep a Review usually arrives after the annotating, so
@@ -440,24 +467,13 @@ from under the reviewer, who reloads and looks first."
   (interactive
    (list (read-string "Rename the Review to: " (revu-review-name (revu-review)))))
   (let* ((review (revu-review))
-         (old (revu-review-name review))
-         (file (revu-sidecar-file-name name default-directory)))
+         (old (revu-review-name review)))
     (revu--check-review-name name)
     (when (equal name old)
       (user-error "This Review is already called %s" name))
-    (dolist (taken (list file (revu-export-file-name name default-directory)))
-      ;; Both files are checked before either moves: a Review that keeps
-      ;; its Export is not renamed on top of one somebody left behind.
-      (when (file-exists-p taken)
-        (user-error "There is already a Review called %s: %s" name taken)))
+    (revu--check-name-free name)
     (revu-sidecar-ensure-unchanged revu--sidecar)
-    (rename-file (revu-sidecar-file revu--sidecar) file)
-    (let ((export (revu-export-file-name old default-directory))
-          (renamed (revu-export-file-name name default-directory)))
-      (when (file-exists-p export)
-        (make-directory (file-name-directory renamed) t)
-        (rename-file export renamed)))
-    (setf (revu-sidecar-file revu--sidecar) file)
+    (revu--move-review-files old name)
     (revu-sidecar-write revu--sidecar (revu-review-rename review name))
     (rename-buffer (revu-buffer-name name))
     ;; The name is on screen as well as on the buffer: the header says
@@ -465,6 +481,102 @@ from under the reviewer, who reloads and looks first."
     ;; bucket, and a rename is what changes both.
     (revu-render)
     (message "Renamed %s to %s" old name)))
+
+;;;; Moving a range to a new tip
+
+(defun revu--read-tip ()
+  "Prompt for the tip a range Review is to move to, offering HEAD."
+  (read-string "Move the Review to tip: " "HEAD"))
+
+(defun revu--new-tip (source root ask)
+  "Return the tip the range SOURCE is to move to in ROOT, as (TYPED . COMMIT).
+A followed head goes where its name points now, unless ASK is non-nil.
+A fixed head, a Source with no typed record, and ASK prompt for the tip.
+The offered HEAD, accepted at the prompt, is the commit it resolves to,
+abbreviated: a fixed head, since HEAD moves with every checkout."
+  (let* ((followed (and (not ask) (revu-source-followed-head source)))
+         (typed (or followed (revu--read-tip)))
+         (commit (revu--resolve root typed)))
+    (cons (if (and (not followed) (equal typed "HEAD"))
+              (revu--abbreviated-revision root commit)
+            typed)
+          commit)))
+
+(defun revu--name-after-move (old source typed-head)
+  "Return the new name of a Review called OLD over SOURCE moved to TYPED-HEAD.
+A Review still called the name derived from what was typed takes the
+name derived from its new ends, so `a..b' becomes `a..c' and
+`main..feature' stays as it is.  A name the reviewer chose is kept, and
+so is the name of a Review with no typed record, since nothing says what
+was typed (ADR-0005\\='s amendment)."
+  (let ((typed (alist-get 'typed source))
+        (paths (revu-source-paths source)))
+    (if (and typed
+             (equal old (revu-review-name-for-source
+                         (revu-source-range (alist-get 'base typed)
+                                            (alist-get 'head typed)
+                                            paths))))
+        (revu-review-name-for-source
+         (revu-source-range (alist-get 'base typed) typed-head paths))
+      old)))
+
+;;;###autoload
+(defun revu-move-tip (&optional ask)
+  "Move this range Review to a new tip, keeping what the reviewer has done.
+A head typed as a name goes where the name points now.  A head typed as
+a commit id, and a Review saved before revu recorded what was typed, ask
+for the tip and offer HEAD; so does any range with ASK, interactively a
+prefix argument.  The base never moves.  Annotations are re-located
+against the new head, and a Reviewed mark holds wherever a hunk did not
+change.  A Review still called the name derived from what was typed is
+renamed after its new ends, its Sidecar, Export and buffer with it.
+
+The new diff is taken before anything is written, so a refusal leaves
+the Review, its files and its buffer as they were.  It refuses a Source
+that is not a range, a tip that has not moved, a tip that differs from
+the base by nothing, a new name another Review or buffer already has,
+and a Sidecar changed on disk (ADR-0005\\='s amendment)."
+  (interactive "P")
+  (let* ((review (revu-review))
+         (source (revu-review-source review))
+         (root default-directory))
+    (unless (equal (revu-source-kind source) "range")
+      (user-error "Only a range Review has a tip to move; this one is %s"
+                  (revu--source-description source)))
+    (let* ((tip (revu--new-tip source root ask))
+           (typed-head (car tip))
+           (commit (cdr tip))
+           (base (revu-source-base source))
+           (paths (revu-source-paths source)))
+      (when (equal commit (revu-diff-resolve-revision
+                           root (revu-source-head source)))
+        (user-error "The Review is on %s already; the tip has not moved"
+                    (revu--abbreviated-revision root commit)))
+      (let* ((files (or (revu-diff-parse
+                         (revu-diff-range-text root base commit paths))
+                        (user-error
+                         "%s..%s changes nothing%s; the Review stays where it is"
+                         (revu--abbreviated-revision root base) typed-head
+                         (revu--narrowing-subject paths))))
+             (old (revu-review-name review))
+             (name (revu--name-after-move old source typed-head)))
+        (unless (equal name old)
+          (revu--check-review-name name)
+          (revu--check-name-free name))
+        (revu-sidecar-ensure-unchanged revu--sidecar)
+        (unless (equal name old)
+          (revu--move-review-files old name))
+        (revu-sidecar-write revu--sidecar
+                            (revu-review-move-tip review commit typed-head name))
+        (unless (equal name old)
+          (rename-buffer (revu-buffer-name name)))
+        (setq revu--files files
+              revu--moved (revu--look-up-moved (revu-review-source (revu-review))
+                                               root))
+        (revu-render)
+        (message "Moved %s to %s%s" old
+                 (revu--abbreviated-revision root commit)
+                 (if (equal name old) "" (format ", now called %s" name)))))))
 
 (defun revu--reviews (root)
   "Return every Review persisted under ROOT, most recently updated first.
