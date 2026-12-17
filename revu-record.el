@@ -175,10 +175,14 @@ PATHS, when given, is the Narrowing the diff is limited to."
 PATHS, when given, is the Narrowing the diff is limited to."
   `((kind . "staged") (base . ,base) ,@(revu--narrowing paths)))
 
-(defun revu-source-range (base head &optional paths)
+(defun revu-source-range (base head &optional paths typed)
   "Return the Source of a diff between Revisions BASE and HEAD.
-PATHS, when given, is the Narrowing the diff is limited to."
-  `((kind . "range") (base . ,base) (head . ,head) ,@(revu--narrowing paths)))
+PATHS, when given, is the Narrowing the diff is limited to.  TYPED, when
+given, is a cons of the base and the head as the reviewer typed them,
+recorded beside the commits they resolved to (ADR-0005\\='s amendment)."
+  `((kind . "range") (base . ,base) (head . ,head) ,@(revu--narrowing paths)
+    ,@(when typed
+        `((typed . ((base . ,(car typed)) (head . ,(cdr typed))))))))
 
 (defun revu-source-file (path)
   "Return the Source of the plain file at repository-relative PATH."
@@ -212,6 +216,31 @@ digest nor a pair of blob ids can promise here."
 (defun revu-source-text (source)
   "Return the diff text of a patch SOURCE, or nil."
   (alist-get 'text source))
+
+(defun revu-source-typed-head (source)
+  "Return the head of a range SOURCE as the reviewer typed it, or nil.
+Nil for a Source written before the typed record existed."
+  (alist-get 'head (alist-get 'typed source)))
+
+(defun revu-source-identity (source)
+  "Return SOURCE without its typed record, which identifies nothing.
+Whether a Sidecar is over a caller\\='s Source is asked of this, or every
+Sidecar older than the typed record would read as parted from its own
+Source (ADR-0005\\='s amendment)."
+  (assq-delete-all 'typed (copy-alist source)))
+
+(defun revu-source-followed-head (source)
+  "Return the name a range SOURCE\\='s head follows, or nil when it is fixed.
+A head is followed when what was typed is a name, and fixed when it is a
+commit id, abbreviated or whole: a run of hex digits the recorded head
+starts with.  A Source with no typed record follows nothing."
+  (let ((typed (revu-source-typed-head source))
+        (head (revu-source-head source)))
+    (when (and typed
+               (not (and head
+                         (string-match-p "\\`[[:xdigit:]]\\{4,64\\}\\'" typed)
+                         (string-prefix-p (downcase typed) (downcase head)))))
+      typed)))
 
 (defun revu-source-paths (source)
   "Return SOURCE's Narrowing as a list of pathspecs, or nil for none.
@@ -675,6 +704,11 @@ failure this format exists to prevent."
     (revu--check (or (null paths)
                      (and (vectorp paths) (seq-every-p #'stringp paths)))
                  "the Sidecar's Source paths are not an array of pathspecs"))
+  (when-let* ((typed (assq 'typed (revu-review-source review))))
+    (revu--check (and (revu--object-p (cdr typed))
+                      (stringp (alist-get 'base (cdr typed)))
+                      (stringp (alist-get 'head (cdr typed))))
+                 "the Sidecar's typed Revisions are not a base and a head"))
   (revu--check (vectorp (revu-review-annotations review))
                "the Sidecar's annotations are not an array")
   (let ((index 0))

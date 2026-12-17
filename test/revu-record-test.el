@@ -184,6 +184,21 @@ Sidecar it sits in is refused whole, like any other."
                                    :type 'revu-invalid-sidecar)))
           (should (string-search (cdr case) (cadr error))))))))
 
+(ert-deftest revu-sidecar-refuses-a-typed-record-that-is-no-base-and-head ()
+  "A range Source\\='s typed Revisions are refused when they are not two strings."
+  (revu-record-test--with-sidecar root file
+    (dolist (typed '("\"main..feature\"" "{\"base\":\"main\"}"
+                     "{\"base\":\"main\",\"head\":3}"))
+      (write-region (format "{\"schema\":1,\"name\":\"main..feature\",\
+\"source\":{\"kind\":\"range\",\"base\":\"a\",\"head\":\"b\",\"typed\":%s},\
+\"created\":\"2026-08-23T10:00:00Z\",\"updated\":\"2026-08-23T10:00:00Z\",\
+\"annotations\":[]}\n"
+                            typed)
+                    nil file nil 'silent)
+      (let ((error (should-error (revu-sidecar-load file)
+                                 :type 'revu-invalid-sidecar)))
+        (should (string-search "typed Revisions" (cadr error)))))))
+
 (ert-deftest revu-sidecar-keeps-annotations-in-ulid-order ()
   "Annotations are stored in ULID order, which is the order they were made."
   (revu-record-test--with-sidecar root file

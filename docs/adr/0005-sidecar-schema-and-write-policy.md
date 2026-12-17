@@ -272,3 +272,26 @@ removed lines does not apply. What does move is the file's position in the
 buffer: untracked files are appended after the tracked diff, so staging one
 lets it interleave. Only the positional fold identity of ADR-0012 notices, and
 appending is what keeps every tracked file's position where it was.
+
+## Amendment: a range records its Revisions as typed, and its header says when its head has moved
+
+The worktree-vs-Revision amendment leaves a range's parting to the resume echo.
+That is said once, only on reopening, and the next message wipes it. A
+reviewer whose agent commits on the branch learns nothing from `revu-reload`.
+
+So a range Source may carry its base and head as the reviewer typed them. A
+head is **followed** when what was typed is a name, and **fixed** when it is a
+commit id, abbreviated or whole. On open and on reload, the header resolves a
+followed head and says how many commits ahead of the recorded head it now is,
+or that the tip was rewritten when the recorded head is not its ancestor. A
+fixed head, a name that no longer resolves, and a Sidecar written before this
+amendment get no notice. The answer is remembered between renders, so a render
+that is neither an open nor a reload asks git nothing.
+
+The typed record identifies nothing. Whether a Sidecar is over the caller's
+Source is asked with the typed record left out, or every Sidecar older than
+this amendment would read as parted from its own Source. The rule above still
+holds: reload and reopening never move the Review. The header only says that
+it could move.
+
+No schema bump: the record is optional, and an older reader keeps it untouched.

@@ -173,6 +173,18 @@ resolves to rather than the notation it was written with."
     (when (eq (car result) 0)
       (string-trim (cdr result)))))
 
+(defun revu-diff-commits-ahead (root from to)
+  "Return how many commits TO is ahead of FROM in ROOT, or `rewritten'.
+`rewritten' when FROM is not an ancestor of TO, which is what an amend
+or a rebase leaves behind; a FROM this repository no longer holds is no
+ancestor either."
+  (if (eq (car (revu-diff--call root (list "merge-base" "--is-ancestor"
+                                           from to)))
+          0)
+      (string-to-number
+       (revu-diff--git root "rev-list" "--count" (format "%s..%s" from to)))
+    'rewritten))
+
 (defun revu-diff-abbreviate-revision (root revision)
   "Return REVISION abbreviated as far as ROOT still resolves it.
 This is git's own abbreviation, which is the length a log shows an

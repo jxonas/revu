@@ -11,6 +11,7 @@
 
 (require 'cl-lib)
 (require 'ert)
+(require 'ert-x)
 (require 'magit-section)
 (require 'revu)
 (require 'revu-fixture)
@@ -379,6 +380,167 @@ reviewer's back would annotate more than they are looking at."
     (with-current-buffer (revu-diff-worktree nil "worktree")
       (revu-fixture-goto-line-matching "^@@")
       (should-error (revu-annotate "note" "About what?") :type 'user-error))))
+
+;;;; Where a range's head has gone
+
+(defun revu-header-test--commit-on-feature (root parent message)
+  "Point the branch feature in ROOT at a new commit on PARENT, saying MESSAGE.
+Made with commit-tree and update-ref, so the worktree and the index are
+left as they are.  The commit carries feature\\='s tree, so the diff of
+main..feature stays the same."
+  (revu-fixture-git-output
+   root "update-ref" "refs/heads/feature"
+   (revu-fixture-git-output root "commit-tree" "feature^{tree}"
+                            "-p" parent "-m" message)))
+
+(defun revu-header-test--notice-calls (body)
+  "Return how many git calls BODY makes that look up where a head has gone."
+  (let* ((calls 0)
+         (count (lambda (_root arguments &rest _)
+                  (when (or (member "rev-list" arguments)
+                            (member "--is-ancestor" arguments)
+                            (member "feature^{}" arguments))
+                    (setq calls (1+ calls))))))
+    (advice-add 'revu-diff--call :before count)
+    (unwind-protect (funcall body)
+      (advice-remove 'revu-diff--call count))
+    calls))
+
+(ert-deftest revu-header-says-how-far-a-followed-head-has-moved ()
+  "A commit on feature shows on reload and on reopening, and moves nothing."
+  (revu-fixture-in-repo root
+    (let ((recorded (revu-fixture-git-output root "rev-parse" "feature")))
+      (with-current-buffer (revu-diff-range "main" "feature")
+        (should-not (revu-header-test--line "Head"))
+        (revu-header-test--commit-on-feature root "feature" "One more")
+        (revu-reload)
+        (should (equal (revu-header-test--line "Head")
+                       "feature is 1 commit ahead"))
+        (should (eq (get-text-property
+                     (save-excursion
+                       (goto-char (point-min))
+                       (re-search-forward "^Head: *")
+                       (point))
+                     'font-lock-face)
+                    'warning)))
+      (revu-header-test--commit-on-feature root "feature" "And another")
+      (revu-fixture-kill-review-buffers)
+      (with-current-buffer (revu-diff-range "main" "feature")
+        (should (equal (revu-header-test--line "Head")
+                       "feature is 2 commits ahead"))
+        (should (string-suffix-p "Change alpha on feature"
+                                 (revu-header-test--line "Source"))))
+      (should (equal (revu-source-head
+                      (revu-review-source
+                       (revu-fixture-sidecar root "main..feature")))
+                     recorded))
+      (should (equal (alist-get 'typed
+                                (revu-review-source
+                                 (revu-fixture-sidecar root "main..feature")))
+                     '((base . "main") (head . "feature")))))))
+
+(ert-deftest revu-header-says-a-followed-head-was-rewritten ()
+  "An amend of the tip leaves the recorded head no ancestor of the name."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-range "main" "feature")
+      (revu-header-test--commit-on-feature root "feature~1" "Amended")
+      (revu-reload)
+      (should (equal (revu-header-test--line "Head")
+                     "feature was rewritten")))))
+
+(ert-deftest revu-header-says-nothing-of-a-name-that-no-longer-resolves ()
+  "A deleted branch gives no notice and no error."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-range "main" "feature")
+      (revu-fixture-git-output root "branch" "-D" "-q" "feature")
+      (revu-reload)
+      (should-not (revu-header-test--line "Head"))
+      (should (revu-header-test--line "Source")))
+    (revu-fixture-kill-review-buffers)
+    (revu-open "main..feature")
+    (with-current-buffer (revu-buffer-name "main..feature")
+      (should-not (revu-header-test--line "Head"))
+      (should (revu-header-test--line "Source")))))
+
+(ert-deftest revu-header-says-nothing-of-a-fixed-head ()
+  "A head typed as a commit id follows nothing, whatever the branch does."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-commit "feature")
+      (should (equal (alist-get 'head (alist-get 'typed (revu-review-source
+                                                          (revu-review))))
+                     (revu-fixture-git-output root "rev-parse" "--short"
+                                              "feature")))
+      (revu-header-test--commit-on-feature root "feature" "One more")
+      (revu-reload)
+      (should-not (revu-header-test--line "Head")))
+    (revu-fixture-kill-review-buffers)
+    (let ((whole (revu-fixture-git-output root "rev-parse" "feature")))
+      (with-current-buffer (revu-diff-range "main" whole "whole")
+        (revu-header-test--commit-on-feature root "feature" "Yet more")
+        (revu-reload)
+        (should-not (revu-header-test--line "Head"))))))
+
+(defun revu-header-test--forget-typed (root name)
+  "Rewrite the Sidecar NAME under ROOT as a revu older than the typed record would."
+  (let ((review (revu-fixture-sidecar root name)))
+    (setf (alist-get 'source review)
+          (revu-source-identity (revu-review-source review)))
+    (let ((coding-system-for-write 'utf-8-unix))
+      (write-region (revu-review-encode review) nil
+                    (expand-file-name (format ".revu/reviews/%s.json" name) root)
+                    nil 'silent))))
+
+(ert-deftest revu-header-says-nothing-for-a-sidecar-with-no-typed-record ()
+  "A Sidecar written before the typed record opens as it did, and is not parted."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-range "main" "feature")
+      (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
+      (revu-annotate-line "note" "Older than the typed record"))
+    (revu-header-test--forget-typed root "main..feature")
+    (revu-fixture-kill-review-buffers)
+    (let ((echoed (ert-with-message-capture messages
+                    (with-current-buffer (revu-diff-range "main" "feature")
+                      (should-not (revu-header-test--line "Head")))
+                    messages)))
+      (should (string-match-p "Resumed main\\.\\.feature: 1 Annotation (0 orphaned)"
+                              echoed))
+      (should-not (string-match-p "against" echoed)))
+    (revu-header-test--commit-on-feature root "feature" "One more")
+    (with-current-buffer (revu-buffer-name "main..feature")
+      (revu-reload)
+      (should-not (revu-header-test--line "Head")))
+    (should-not (alist-get 'typed (revu-review-source
+                                   (revu-fixture-sidecar root "main..feature"))))))
+
+(ert-deftest revu-header-says-nothing-of-a-head-recorded-in-another-spelling ()
+  "A recorded head abbreviated by hand is the same commit, so nothing moved."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-range "main" "feature")
+      (let ((review (revu-fixture-sidecar root "main..feature")))
+        (setf (alist-get 'head (alist-get 'source review))
+              (revu-fixture-git-output root "rev-parse" "--short=8" "feature"))
+        (let ((coding-system-for-write 'utf-8-unix))
+          (write-region (revu-review-encode review) nil
+                        (expand-file-name ".revu/reviews/main..feature.json" root)
+                        nil 'silent)))
+      (revu-reload)
+      (should-not (revu-header-test--line "Head")))))
+
+(ert-deftest revu-header-asks-git-nothing-for-the-notice-outside-open-and-reload ()
+  "The notice is looked up on open and on reload, and remembered between renders."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-range "main" "feature")
+      (revu-header-test--commit-on-feature root "feature" "One more")
+      (should (> (revu-header-test--notice-calls #'revu-reload) 0))
+      (should (zerop (revu-header-test--notice-calls
+                      (lambda ()
+                        (revu-render)
+                        (revu-fixture-goto-line-matching
+                         "^\\+alpha three on feature$")
+                        (revu-annotate-line "note" "No git for the notice")
+                        (revu-render)))))
+      (should (equal (revu-header-test--line "Head")
+                     "feature is 1 commit ahead")))))
 
 (provide 'revu-header-test)
 ;;; revu-header-test.el ends here

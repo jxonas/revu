@@ -203,6 +203,15 @@ has them too, and a binary file or a pure rename is a changed file with
 no lines. A plain-file Review has neither. Hiding reviewed hunks or
 showing only annotated ones changes none of these figures.
 
+A range Review stays on the commits it recorded, through `revu-reload`
+and through reopening. When you typed its head as a name, such as
+`main..feature`, the header adds a `Head` line under `Source` once
+that name points somewhere else: `feature is 2 commits ahead`, or
+`feature was rewritten` after an amend or a rebase. It is looked up when
+the Review is opened and when it is reloaded. A head typed as a commit
+id, a branch that no longer exists, and a Review saved by an older revu
+get no `Head` line.
+
 ### Reviewed marks
 
 `r` marks the hunk at point as read, collapses it and moves on to the

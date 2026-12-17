@@ -453,6 +453,10 @@ Reviewed state is: `reviewed', `stale' or `unreviewed'.
 SIZE is how big the counted files are, as `revu-diff-size' returns it,
 or nil for a plain file, which has no diff to measure.
 
+MOVED is where the name a range\\='s head follows has gone since the
+Review recorded it: a cons of the name and either how many commits ahead
+it is or `rewritten'.  Nil while it has gone nowhere, or follows nothing.
+
 IGNORED is (HIDDEN ANNOTATED ADDED REMOVED): how many Ignored paths the
 buffer hides, how many of those carry Annotations, and the lines they
 add and remove.  Nil while it hides none.
@@ -460,7 +464,8 @@ add and remove.  Nil while it hides none.
 Everything here is decided before the render is called: this file draws a
 header and derives none of it, exactly as it draws a Reviewed glyph
 `revu-reviewed.el' decided."
-  name scratch source narrowing size kinds answered orphaned reviewed ignored)
+  name scratch source narrowing moved size kinds answered orphaned reviewed
+  ignored)
 
 (defconst revu-render--header-label-width 10
   "Columns a header label is padded to, colon included.
@@ -573,6 +578,18 @@ screen."
               (concat ", " (propertize (format "%d with Annotations" annotated)
                                        'font-lock-face 'warning))))))
 
+(defun revu-render--header-moved (header)
+  "Return the value the Head line of HEADER carries.
+The Review stays on the commit it recorded: the line says only that it
+could move, in the warning face, because the reviewer is reading a tip
+the name has left."
+  (pcase-let ((`(,name . ,ahead) (revu-header-moved header)))
+    (propertize (if (eq ahead 'rewritten)
+                    (format "%s was rewritten" name)
+                  (format "%s is %d %s ahead" name ahead
+                          (revu-render--plural ahead "commit")))
+                'font-lock-face 'warning)))
+
 (defun revu-render-header (header placements)
   "Insert HEADER as the section that opens the buffer, with PLACEMENTS under it.
 PLACEMENTS are the Annotations on the Review as a whole: what the
@@ -589,6 +606,9 @@ on."
       (string-trim-right
        (revu-render--header-line "Review" (revu-render--header-review header))))
     (insert (revu-render--header-line "Source" (revu-header-source header)))
+    (when (revu-header-moved header)
+      (insert (revu-render--header-line
+               "Head" (revu-render--header-moved header))))
     (when (revu-header-narrowing header)
       (insert (revu-render--header-line
                "Narrowing" (string-join (revu-header-narrowing header) " "))))

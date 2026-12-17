@@ -201,6 +201,27 @@ to raise it."
                    revision)
                revu--revisions)))
 
+(defvar-local revu--moved nil
+  "Where the name this buffer\\='s range head follows has gone, or nil.
+A cons of the name and either how many commits ahead of the recorded
+head it now is or `rewritten'.  It is looked up on open and on reload and
+remembered between renders, so a render asks git nothing for it
+\(ADR-0005\\='s amendment).")
+
+(defun revu--look-up-moved (source root)
+  "Return where SOURCE\\='s head has gone in ROOT, in `revu--moved' form.
+Nil for a Source that is not a range, a head that is fixed or has no
+typed record, a name that no longer resolves, and a name still on the
+recorded head, however the Sidecar spells that commit."
+  (when-let* (((equal (revu-source-kind source) "range"))
+              (name (revu-source-followed-head source))
+              (now (revu-diff-resolve-revision root name))
+              (then (revu-source-head source))
+              ((not (equal now then)))
+              (ahead (revu-diff-commits-ahead root then now))
+              ((not (eql ahead 0))))
+    (cons name ahead)))
+
 (defun revu--source-description (source)
   "Return the line naming SOURCE at the top of the buffer it is reviewed in.
 Each kind is named the way the command that took it was asked for it, so
@@ -262,6 +283,7 @@ read a second time.  IGNORED is the paths this render leaves out because
                                 'orphaned))
                           placements)
      :reviewed (revu--header-reviewed review counted source)
+     :moved revu--moved
      :ignored (revu-ignore-figure ignored placements (cdr split)))))
 
 (defun revu-render ()
@@ -372,6 +394,8 @@ and the file is left as the agent wrote it, for the reviewer to look at."
                                     default-directory)))
     (revu-sidecar-reload revu--sidecar)
     (setq revu--files files
+          revu--moved (revu--look-up-moved (revu-review-source (revu-review))
+                                           default-directory)
           ;; A Revision git knew nothing about when the header was first
           ;; drawn may have been fetched since, and a reload is the
           ;; gesture that says so: what a memo of a failed lookup would
@@ -648,11 +672,11 @@ resumed Review carries is echoed.  Return the review buffer.
 A Sidecar already there is over a Source of its own, and that Source is
 the one rendered: on resume the name is the handle and the record is the
 truth, even when the name was written as a branch that has moved since.
-So READ-FILES is called only while the record and SOURCE agree, and the
-Source the record holds is read anew when they do not -- the first paint
-shows what every later `revu-reload' will, and the diff the caller was
-about to take against a Revision the Review does not hold is never taken
-at all.
+So READ-FILES is called only while the record and SOURCE agree, their
+typed Revisions aside (ADR-0005), and the Source the record holds is
+read anew when they do not -- the first paint shows what every later
+`revu-reload' will, and the diff the caller was about to take against a
+Revision the Review does not hold is never taken at all.
 
 NAMES is an alist saying which Revision the reviewer wrote for which
 field of SOURCE, so a name that has walked off the recorded commit is
@@ -666,7 +690,8 @@ echoed as what it is."
          (recorded (if resumed
                        (revu-review-source (revu-sidecar-review resumed))
                      source))
-         (files (if (equal recorded source)
+         (files (if (equal (revu-source-identity recorded)
+                           (revu-source-identity source))
                     (funcall read-files)
                   (revu--source-files recorded root)))
          (sidecar (or resumed
@@ -680,6 +705,7 @@ echoed as what it is."
       (setq default-directory root
             revu--sidecar sidecar
             revu--files files
+            revu--moved (revu--look-up-moved recorded root)
             placements (revu-render)))
     (pop-to-buffer buffer)
     (revu--resumed-message (revu-sidecar-review sidecar) root
@@ -819,9 +845,11 @@ NAME names the Review, and is derived from the Revisions as they were
 typed -- `main..feature', not the commits they resolve to -- when it is
 nothing; interactively a prefix argument asks for one.  The Review itself
 records the commits, because that is what re-anchoring a removed line
-needs.  PATHS narrows the Source to those pathspecs, and is never
-prompted for: the derived name then carries their slug, so a narrowed
-Review resumes itself rather than the full one.
+needs, and beside them BASE and HEAD as typed, so the header can say
+when a head typed as a name has moved.  PATHS narrows the Source to
+those pathspecs, and is never prompted for: the derived name then
+carries their slug, so a narrowed Review resumes itself rather than the
+full one.
 
 With BASE nil the base is prompted for, and the prompt also takes a
 range in git\\='s notation: `A..B' is A and B, and `A...B' is B against
@@ -839,7 +867,8 @@ is nil and no range gave one, the head is prompted for, offering
          (name (revu--review-name (revu-source-range base head paths) name))
          (source (revu-source-range (revu--resolve root base)
                                     (revu--resolve root head)
-                                    paths)))
+                                    paths
+                                    (cons base head))))
     (revu--open source
                 (lambda ()
                   (revu--diff-files

@@ -1,30 +1,31 @@
 ---
 id: dcr-01ma28rjac5d
 title: Say in the header when a range's tip has moved
-status: open
+status: closed
 type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:36.044710422Z'
-updated: '2026-12-17T16:21:05.428043813Z'
+updated: '2026-12-17T16:42:12.568524492Z'
+closed: '2026-12-17T16:42:12.568524492Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: After a commit on feature, reloading or reopening a main..feature Review shows in the header that feature has moved and by how many commits
-  done: false
+  done: true
 - title: After an amend of the tip, the header says it was rewritten
-  done: false
+  done: true
 - title: A range typed as commit ids, and a Sidecar with no typed record, show no notice and open as they do today
-  done: false
+  done: true
 - title: Opening a range whose Sidecar predates the typed record is not treated as a parted Source
-  done: false
+  done: true
 - title: A render that is not an open or a reload runs no git command for the notice
-  done: false
+  done: true
 - title: ADR-0005 is amended, and README and CHANGELOG describe the notice
-  done: false
+  done: true
 - title: eldev test -B, eldev lint and eldev compile are clean
-  done: false
+  done: true
 - title: A name that no longer resolves gives no notice and no error, on reload and on reopening with revu-open
-  done: false
+  done: true
 tags:
 - settled
 ---
@@ -149,3 +150,8 @@ Trial (2026-12-17, scratch worktree detached at 64096a6, removed after):
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
 
+## Notes
+
+**2026-12-17T16:42:12.568524492Z**
+
+The header of a range Review says when its followed head has moved or been rewritten; the range Source records its Revisions as typed; ADR-0005 amended, README and CHANGELOG updated

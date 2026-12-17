@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The header of a range Review says when the name typed as its head has
+  moved: a `Head` line counts the commits it is ahead, or says it was
+  rewritten after an amend or a rebase. It is looked up on open and on
+  `revu-reload`, and the Review stays on the commit it recorded. A range
+  typed as commit ids gets no notice. The Sidecar's range Source records
+  its Revisions as typed, in an optional `typed` object; the schema
+  stays at 1.
 - `revu-diff-commit` reviews one commit against its first parent, as the
   Review of the range `parent..commit` named in abbreviated commit ids.
   It is `d c` in the palette, and refuses a root commit. The magit Bridge
