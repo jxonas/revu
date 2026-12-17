@@ -6,7 +6,7 @@ type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:37.050311660Z'
-updated: '2026-12-17T15:08:37.050311660Z'
+updated: '2026-12-17T16:10:46.173447852Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: A line edited inside a hunk after W is marked new and its hunk says changed, while the other lines of that hunk are unmarked
@@ -55,4 +55,35 @@ W also saves the diff the reviewer was looking at. From then on the Review marks
 - The marker does not rest on colour alone and changes neither the line's text nor its Target. The state on the heading is independent of the Reviewed glyph.
 - Only a Hand-off resets the comparison. Reload and a change of tip do not.
 
+Settled by the user in the revu /iris session (2026-12-17T16:09Z, "all as recommended"), approving the ADR amendment drafts and the answers on /home/jonasrodrigues/wikis/revu/mandates/2026-12-17-land-review-again-epic-report.md:
+
+- Add this amendment to `docs/adr/0005-sidecar-schema-and-write-policy.md`, as a new section at the end. The text is approved verbatim; the comment line names the target and is not part of the ADR:
+
+    ~~~markdown
+    <!-- docs/adr/0005-sidecar-schema-and-write-policy.md, a new section at the end -->
+    ## Amendment: a Hand-off keeps the diff it was made on, beside the Sidecar
+
+    To show what is new since the Hand-off (ADR-0006's amendment), a Review needs
+    the diff as the reviewer saw it at that moment. The Sidecar is the wrong place
+    for it: agents read the Sidecar, and a diff can be large. So each Hand-off
+    writes the unified diff text, as it was shown, to one file per Review. The
+    file sits in a directory of its own under `.revu/`, named for the glossary
+    noun as `reviews/` and `exports/` are. Each Hand-off overwrites it, and no
+    history is kept. It is written after the write guard and before the Sidecar.
+    Every command that moves or deletes a Review's Sidecar moves or deletes this
+    file too. A patch or plain-file Review saves none. The `/.revu/` exclusion of
+    the untracked-files amendment already keeps it out of a worktree Review.
+
+    What is new is derived, never persisted, as Anchor state is. The saved text
+    goes through the same parser as the Source. Files are paired by path, following
+    a rename, and their added and removed lines are aligned in order by Origin and
+    text. Only a Hand-off replaces the saved diff. Reload and a move of the tip
+    compare with the diff already saved, so any number of passes keep comparing
+    with what was handed over. A missing or unreadable saved diff means there is
+    nothing to compare with, and revu says so once.
+    ~~~
+
+- The saved-diff directory is `.revu/hand-offs/`.
+
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
+
