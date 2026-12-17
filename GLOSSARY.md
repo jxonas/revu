@@ -104,7 +104,9 @@ unified diff pasted from a mail, a review page or another machine, which
 names no Revision this repository need have. A **range** is the diff Source
 between a base Revision and a head Revision, its **tip**; its present is its
 head, whatever is checked out, so the disk takes no part in where its
-Annotations stand. Only moving the tip changes a range's head, and the Review
+Annotations stand. A **staged** Source is the diff Source between a base Revision and the
+index; its present is the index, whatever the worktree holds since, so the disk takes no
+part there either. Only moving the tip changes a range's head, and the Review
 moves with it; its base never moves.
 _Avoid_: Input, document, subject
 
