@@ -343,6 +343,25 @@ Review by mistake."
       (should (string-match-p "annotations\\[1\\]" message))
       (should (string-match-p "shout" message)))))
 
+(ert-deftest revu-sidecar-refuses-two-annotations-that-share-an-id ()
+  "Two Annotations with one id refuse the Sidecar, and both are named.
+Editing, settling, handing off and deleting each act on an Annotation
+by its id, so any of them on a copy that kept the id would lose at
+least one of the two bodies."
+  (revu-record-test--with-sidecar root file
+    (let ((message (revu-record-test--refusal
+                    file "{\"schema\":1,\"name\":\"worktree\",\
+\"source\":{\"kind\":\"worktree\"},\"created\":\"2026-08-23T10:00:00Z\",\
+\"updated\":\"2026-08-23T10:00:00Z\",\"annotations\":[\
+{\"id\":\"01AAAAAAAAAAAAAAAAAAAAAAAA\",\"kind\":\"note\",\
+\"target\":{\"kind\":\"file\",\"path\":\"a\"},\"body\":\"first\",\
+\"created\":\"2026-08-23T10:00:00Z\",\"updated\":\"2026-08-23T10:00:00Z\"},\
+{\"id\":\"01AAAAAAAAAAAAAAAAAAAAAAAA\",\"kind\":\"note\",\
+\"target\":{\"kind\":\"file\",\"path\":\"a\"},\"body\":\"copy\",\
+\"created\":\"2026-08-23T10:00:00Z\",\"updated\":\"2026-08-23T10:00:00Z\"}]}\n")))
+      (should (string-match-p "annotations\\[0\\] and annotations\\[1\\]" message))
+      (should (string-match-p "01AAAAAAAAAAAAAAAAAAAAAAAA" message)))))
+
 (ert-deftest revu-sidecar-refusal-keeps-the-last-good-review-in-memory ()
   "A broken Sidecar leaves the open Review and the file on disk alone."
   (revu-record-test--with-sidecar root file

@@ -95,6 +95,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A Sidecar in which two Annotations share an id is refused on load and
+  on reload, naming both. `W`, `e`, `S` and deleting act on an
+  Annotation by its id, so an agent that copied one and kept its id lost
+  at least one of the two bodies when any of those acted on either.
 - `C-u E` on a Review with nothing to export no longer deletes the
   file you named. Only an Export at the default destination,
   `.revu/exports/<review>.md`, is deleted.

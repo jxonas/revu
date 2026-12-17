@@ -1,23 +1,24 @@
 ---
 id: dcr-01ma2k452r1b
 title: Refuse a Sidecar in which two Annotations share an id
-status: open
+status: closed
 type: bug
 priority: 3
 mode: afk
 created: '2026-12-17T18:09:41.456938779Z'
-updated: '2026-12-17T20:58:25.313947103Z'
+updated: '2026-12-17T21:03:09.245120718Z'
+closed: '2026-12-17T21:03:09.245120718Z'
 tags:
 - settled
 links:
 - dcr-01ma28gnxmzg
 acceptance:
 - title: A Sidecar in which two Annotations share an id is refused by `revu-sidecar-load` with `revu-invalid-sidecar`, naming both positions and the id, and the file is left untouched
-  done: false
+  done: true
 - title: '`revu-reload` on such a Sidecar refuses it, keeps the buffer''s last good Review on screen, and leaves the file as the agent wrote it'
-  done: false
+  done: true
 - title: '`eldev compile`, `eldev lint` and `eldev test -B` are clean'
-  done: false
+  done: true
 ---
 
 ## Description
@@ -63,3 +64,8 @@ Design skeptic: 2026-12-17, 6 findings, each folded into the slice or the Out li
 
 Trial (2026-12-17): the two refused-case tests ran red at b78408b and green with the fix. Rebased onto f96f00e, where only the CHANGELOG hunk moved: `eldev compile` clean, `eldev lint` "Linters have no complaints", `eldev test -B` 463 tests, 463 as expected. The patch, `/tmp/refine-dcr-01ma2k452r1b-trial.patch` (base f96f00e3e5bd68060139d59252252f86f52f645c), applies with `git apply --check` to the base and compiles. It touches `revu-record.el`, `CHANGELOG.md`, `test/revu-record-test.el`, `test/revu-reload-test.el`.
 
+## Notes
+
+**2026-12-17T21:03:09.245120718Z**
+
+A Sidecar in which two Annotations share an id is refused by revu-review-validate, so every door (resume, revu-sidecar-open, revu-open and its list, revu-reload) refuses it whole with "annotations[i] and annotations[j] share the id X", leaving the file untouched and the buffer's last good Review on screen. Tests: revu-sidecar-refuses-two-annotations-that-share-an-id, revu-reload-refuses-two-annotations-that-share-an-id. CHANGELOG Fixed entry.

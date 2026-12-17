@@ -795,7 +795,10 @@ any other malformed record."
   "Signal unless REVIEW is a valid schema v1 Review; return REVIEW.
 A Sidecar is refused whole: one broken record refuses the file rather
 than being dropped, because silently losing an agent\\='s answer is the
-failure this format exists to prevent."
+failure this format exists to prevent.  Two Annotations that share an
+id refuse it too: editing, settling, handing off and deleting each act
+on an Annotation by its id, so any of them on either would lose at
+least one of the two bodies."
   (revu--check (revu--object-p review) "the Sidecar is not a JSON object")
   (let ((schema (alist-get 'schema review)))
     (revu--check (integerp schema) "the Sidecar has no integer schema version")
@@ -829,9 +832,16 @@ failure this format exists to prevent."
                  "the Sidecar's next_number is not a positive integer"))
   (revu--check (vectorp (revu-review-annotations review))
                "the Sidecar's annotations are not an array")
-  (let ((index 0))
+  (let ((index 0)
+        (seen (make-hash-table :test #'equal)))
     (seq-doseq (annotation (revu-review-annotations review))
       (revu--validate-annotation annotation index)
+      (let* ((id (revu-annotation-id annotation))
+             (earlier (gethash id seen)))
+        (revu--check (null earlier)
+                     "annotations[%d] and annotations[%d] share the id %s"
+                     earlier index id)
+        (puthash id index seen))
       (setq index (1+ index))))
   (when (assq 'reviewed review)
     (revu--check (vectorp (alist-get 'reviewed review))
@@ -845,9 +855,10 @@ failure this format exists to prevent."
 (defun revu-review-decode (text)
   "Return the Review encoded in the Sidecar JSON TEXT.
 Keys revu does not understand are kept on the record and written back
-untouched.  Malformed JSON, a schema newer than this revu, or a record
-that is not a valid Annotation refuses the whole text loudly, naming
-where the trouble is."
+untouched.  Malformed JSON, or anything `revu-review-validate' refuses,
+such as a schema newer than this revu, a record that is not a valid
+Annotation or two Annotations that share an id, refuses the whole text
+loudly, naming where the trouble is."
   (let ((review (condition-case error
                     (json-parse-string text
                                        :object-type 'alist

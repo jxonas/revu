@@ -195,6 +195,24 @@ another way of saying nothing."
         (should (string-match-p "annotations\\[0\\]" message))
         (should (string-match-p "reply" message))))))
 
+(ert-deftest revu-reload-refuses-two-annotations-that-share-an-id ()
+  "An agent\\='s copy of an Annotation that kept its id refuses the Sidecar.
+The buffer keeps the Review it had and the file is left as the agent
+wrote it, so neither body is lost to the next write."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-reload-test--open-worktree root)
+      (let* ((review (revu-fixture-sidecar root "worktree"))
+             (original (aref (revu-review-annotations review) 0))
+             (copy (revu--put-all original '((body . "A second body"))))
+             (message (revu-reload-test--refusal
+                       root "worktree"
+                       (revu-review-encode
+                        (revu--put-all review
+                                       (list (cons 'annotations
+                                                   (vector original copy))))))))
+        (should (string-match-p "share the id" message))
+        (should (string-search (revu-annotation-id original) message))))))
+
 (defun revu-reload-test--annotate-another ()
   "Annotate a second line of the rendered worktree diff."
   (revu-fixture-goto-line-matching "alpha five")
