@@ -106,3 +106,27 @@ there. `RET` takes the line as the head has it and re-locates it in the file
 on disk with the same Anchor search, following a rename. When the search finds
 nothing it says so and stays put, rather than land on the head's line number
 in a file that does not hold that line.
+
+## Amendment: a staged Review is located in the index
+
+A staged Review's Anchor is taken in the index, `git show :<path>`, but it was
+located in the file on disk. The two are the same file only while the worktree
+holds what was staged. With two lines put in above the Target and left
+unstaged, an Annotation made on line 2 was drawn under its file's heading as
+`moved` and exported as line 4, and one on a file deleted or moved on disk but
+still staged was orphaned.
+
+So a staged Source is located as a range is, with the index in place of the
+head: the current content of a path is its blob in the index, and the disk
+takes no part. A removed line still re-locates in the base blob. This narrows
+the range amendment's "Every other Source is located as before": a range and a
+staged Source are located in their own content, the worktree and plain-file
+Sources on disk, and a patch anchors in nothing.
+
+Visiting still opens the file on disk. `RET` takes the line as the index has it
+and re-locates it in the file on disk with the same Anchor search. To find the
+file it compares the index with the disk: a path the disk lacks is followed to
+the name `git diff -M --name-status`, the index against the worktree, gives it.
+git sees a rename there only when the new name is in the index too, as after
+`git add -N`; a file moved with a plain `mv` reads as deleted, and `RET` says the
+file is gone. When the search finds nothing it says so and stays put.

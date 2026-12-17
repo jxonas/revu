@@ -378,22 +378,25 @@ names, and names are all the matching reads."
 
 (defun revu-diff--name-status-arguments (source)
   "Return the `git diff' arguments naming what SOURCE was taken over.
-ADR-0004 writes this as `<base>..worktree' for the worktree and staged
-Sources: the question is what became of the path by now.  A range asks
+ADR-0004 writes this as `<base>..worktree' for the worktree Source: the
+question is what became of the path by now.  A range asks
 `<base>..<head>' instead, because its head is what the reviewer read and
-the disk may hold another branch (ADR-0004\\='s amendment)."
+the disk may hold another branch, and a staged Source asks `<base>..index',
+because the index is what the reviewer read and the disk may hold
+unstaged changes (ADR-0004\\='s range and staged amendments)."
   (let ((base (revu-source-base source)))
     (pcase (revu-source-kind source)
-      ((or "worktree" "staged") (and base (list base)))
+      ("worktree" (and base (list base)))
+      ("staged" (and base (list "--cached" base)))
       ("range" (let ((head (revu-source-head source)))
                  (and base head (list base head)))))))
 
-(defun revu-diff--renames (root source)
-  "Return what became of the paths SOURCE spans in ROOT, as an alist.
-One `git diff -M --name-status' call answers for every path at once, so
+(defun revu-diff--renames (root arguments)
+  "Return what became of the paths in ROOT that ARGUMENTS compare, as an alist.
+ARGUMENTS are what `git diff -M --name-status' is given after its
+options; nil asks nothing.  One call answers for every path at once, so
 a load costs one git invocation however many Annotations went missing."
-  (let ((arguments (revu-diff--name-status-arguments source))
-        (renames nil))
+  (let ((renames nil))
     (when arguments
       (dolist (line (split-string
                      (apply #'revu-diff--git root "diff" "-M" "--name-status"
@@ -406,22 +409,52 @@ a load costs one git invocation however many Annotations went missing."
             ("D" (push (cons (nth 1 fields) 'deleted) renames))))))
     renames))
 
+(defun revu-diff--missing-on-disk (root paths)
+  "Return those of PATHS that are not on disk under ROOT."
+  (seq-remove (lambda (path) (file-exists-p (expand-file-name path root)))
+              paths))
+
+(defun revu-diff--missing-from-listing (root paths listing)
+  "Return those of PATHS that the git command LISTING does not name in ROOT.
+LISTING is a `git' argument list that ends in `--' and prints NUL-separated
+names when PATHS are appended to it; nil names nothing."
+  (let* ((result (and listing paths
+                      (revu-diff--call root (append listing paths))))
+         (held (and (eq (car result) 0)
+                    (split-string (cdr result) "\0" t))))
+    (seq-remove (lambda (path) (member path held)) paths)))
+
 (defun revu-diff--missing-paths (root source paths)
   "Return those of PATHS that SOURCE does not hold today under ROOT.
-A range holds what its recorded head holds, whatever is checked out; every
-other Source holds what is on disk."
-  (if (equal (revu-source-kind source) "range")
-      (let* ((head (revu-source-head source))
-             (result (and head paths
-                          (revu-diff--call
-                           root (append (list "ls-tree" "-r" "-z" "--name-only"
-                                              head "--")
-                                        paths))))
-             (held (and (eq (car result) 0)
-                        (split-string (cdr result) "\0" t))))
-        (seq-remove (lambda (path) (member path held)) paths))
-    (seq-remove (lambda (path) (file-exists-p (expand-file-name path root)))
-                paths)))
+A range holds what its recorded head holds, whatever is checked out, and
+a staged Source what the index holds, whatever the worktree holds since;
+the worktree and plain-file Sources hold what is on disk (ADR-0004\\='s
+range and staged amendments)."
+  (pcase (revu-source-kind source)
+    ("range"
+     (let ((head (revu-source-head source)))
+       (revu-diff--missing-from-listing
+        root paths
+        (and head (list "ls-tree" "-r" "-z" "--name-only" head "--")))))
+    ("staged"
+     (revu-diff--missing-from-listing
+      root paths (list "ls-files" "-z" "--cached" "--")))
+    (_ (revu-diff--missing-on-disk root paths))))
+
+(defun revu-diff--resolution (paths missing renames)
+  "Return PATHS as an alist of resolutions, given MISSING and RENAMES.
+A path not in MISSING is present, one RENAMES names takes its answer,
+and any other is deleted.  RENAMES is a function of no arguments that
+returns an alist as `revu-diff--renames' does.  It is called only when
+some path is missing, since it costs a git call."
+  (let ((renamed (and missing (funcall renames))))
+    (mapcar (lambda (path)
+              (cons path
+                    (cond
+                     ((not (member path missing)) 'present)
+                     ((alist-get path renamed nil nil #'equal))
+                     (t 'deleted))))
+            paths)))
 
 (defun revu-diff-resolve-paths (root source paths)
   "Return where each of PATHS is now under ROOT, given SOURCE, as an alist.
@@ -437,22 +470,29 @@ taken here, so its every path is present.  A diff from another machine
 names files this repository has never held, and reading those as deleted
 would orphan the Annotations on a Source that cannot change.
 
-A range is resolved between its base and its head, not against the
-disk, so a file the head holds keeps its Annotations whatever branch is
-checked out (ADR-0004\\='s amendment)."
+A range is resolved between its base and its head, and a staged Source
+between its base and the index, not against the disk, so a file the
+head or the index holds keeps its Annotations whatever the disk holds
+\(ADR-0004\\='s range and staged amendments)."
   (if (equal (revu-source-kind source) "patch")
       (mapcar (lambda (path) (cons path 'present)) paths)
-    (let* ((missing (revu-diff--missing-paths root source paths))
-           (renames (when (and missing
-                               (not (equal (revu-source-kind source) "file")))
-                      (revu-diff--renames root source))))
-      (mapcar (lambda (path)
-                (cons path
-                      (cond
-                       ((not (member path missing)) 'present)
-                       ((alist-get path renames nil nil #'equal))
-                       (t 'deleted))))
-              paths))))
+    (revu-diff--resolution
+     paths (revu-diff--missing-paths root source paths)
+     (lambda ()
+       (unless (equal (revu-source-kind source) "file")
+         (revu-diff--renames root (revu-diff--name-status-arguments
+                                   source)))))))
+
+(defun revu-diff-resolve-on-disk (root paths)
+  "Return where each of PATHS in the index is on disk under ROOT, as an alist.
+A resolution is as `revu-diff-resolve-paths' gives it.  A path the disk
+lacks is followed to the name `git diff -M --name-status' gives it
+between the index and the worktree.  git sees a rename there only when
+the new name is in the index too, as after `git add -N'; a file moved
+with a plain `mv' reads as deleted (ADR-0003\\='s staged amendment)."
+  (revu-diff--resolution
+   paths (revu-diff--missing-on-disk root paths)
+   (lambda () (revu-diff--renames root (list "--")))))
 
 ;;;; Parsing
 

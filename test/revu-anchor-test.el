@@ -239,7 +239,7 @@ It is fresh until the file it left changes, and orphaned after that."
 (ert-deftest revu-anchor-resolves-a-range-in-its-head-not-on-disk ()
   "A range resolves a path between its base and its head, not on disk.
 A file renamed on the checked-out branch after the head is still in the
-head, which is what the reviewer read (ADR-0004\\='s amendment)."
+head, which is what the reviewer read (ADR-0004\\='s range amendment)."
   (revu-fixture-with-repo root
     ;; Both ends of the range are pinned to commits that predate the rename.
     (let ((base (revu-fixture-git-output root "rev-parse" "main"))
@@ -250,6 +250,72 @@ head, which is what the reviewer read (ADR-0004\\='s amendment)."
       (let ((source (revu-source-range base head)))
         (should (equal (revu-diff-resolve-paths root source '("alpha.txt"))
                        '(("alpha.txt" . present))))))))
+
+;;;; A staged Review is resolved and located in the index
+
+(defun revu-anchor-test--staged-placement (root)
+  "Return the one Placement of the staged Review under ROOT, reloaded."
+  (with-current-buffer (revu-buffer-name "staged")
+    (revu-reload)
+    (car (revu-annotate-placements (revu-review) root))))
+
+(ert-deftest revu-anchor-resolves-a-staged-path-the-index-dropped-as-deleted ()
+  "A path `git rm --cached' took out of the index is deleted.
+The file is still on disk, line and all, but the index is what a staged
+Review read, so its Annotation is orphaned (ADR-0004\\='s staged amendment)."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-staged "staged")
+      (revu-fixture-goto-line-matching "^\\+beta two staged$")
+      (revu-annotate-line "note" "About two"))
+    (revu-fixture-git-output root "rm" "-q" "--cached" "beta.txt")
+    (should (file-exists-p (expand-file-name "beta.txt" root)))
+    (let ((source (revu-review-source (revu-fixture-sidecar root "staged"))))
+      (should (equal (revu-diff-resolve-paths root source '("beta.txt"))
+                     '(("beta.txt" . deleted)))))
+    (should (eq (revu-render-placement-state
+                 (revu-anchor-test--staged-placement root))
+                'orphaned))))
+
+(ert-deftest revu-anchor-orphans-a-staged-line-on-an-intent-to-add-path ()
+  "A path `git add -N' put back in the index has no line to find.
+The index holds it as the empty blob, so the path is present and its
+line Annotation is orphaned, without signalling."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-staged "staged")
+      (revu-fixture-goto-line-matching "^\\+beta two staged$")
+      (revu-annotate-line "note" "About two"))
+    (revu-fixture-git-output root "rm" "-q" "--cached" "beta.txt")
+    (revu-fixture-git-output root "add" "-N" "beta.txt")
+    (let ((source (revu-review-source (revu-fixture-sidecar root "staged"))))
+      (should (equal (revu-diff-resolve-paths root source '("beta.txt"))
+                     '(("beta.txt" . present)))))
+    (should (eq (revu-render-placement-state
+                 (revu-anchor-test--staged-placement root))
+                'orphaned))))
+
+(ert-deftest revu-anchor-orphans-a-staged-line-on-a-conflicted-path ()
+  "A path in conflict has no one content in the index, so its line is orphaned.
+The path is present, at three stages, and nothing signals: the Anchor
+is looked for again once the conflict is resolved and staged."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-staged "staged")
+      (revu-fixture-goto-line-matching "^\\+beta two staged$")
+      (revu-annotate-line "note" "About two"))
+    (revu-fixture-git-output root "commit" "-q" "-m" "Stage beta")
+    (revu-fixture-git-output root "checkout" "-q" "-b" "other" "HEAD~1")
+    (revu-fixture-write-file root "beta.txt"
+                             "beta one\nbeta two other\nbeta three\n")
+    (revu-fixture-git-output root "commit" "-q" "-a" "-m" "Change beta")
+    (revu-fixture-git-output root "checkout" "-q" "main")
+    (should-error (revu-fixture-git-output root "merge" "-q" "other"))
+    (should (string-match-p "^UU beta.txt"
+                            (revu-fixture-git-output root "status" "--short")))
+    (let ((source (revu-review-source (revu-fixture-sidecar root "staged"))))
+      (should (equal (revu-diff-resolve-paths root source '("beta.txt"))
+                     '(("beta.txt" . present)))))
+    (should (eq (revu-render-placement-state
+                 (revu-anchor-test--staged-placement root))
+                'orphaned))))
 
 (provide 'revu-anchor-test)
 ;;; revu-anchor-test.el ends here

@@ -48,3 +48,22 @@ missing when the head does not hold it, and `git diff -M --name-status <base>
 <head>` says whether it was renamed or deleted. A file the head holds and the
 disk does not keeps its Annotations. The worktree, staged and plain-file
 Sources still ask the disk, and a patch still asks nothing.
+
+## Amendment: a staged Review resolves its paths between its base and the index
+
+A staged Review read the index, not the disk, so asking the disk what became of
+a path resolved a file deleted or moved on disk but still staged as `deleted`,
+and orphaned its Annotations. So a staged Review resolves a path by comparing
+its base with the index, as a range compares its base with its head. A path is
+missing when `git ls-files --cached` does not list it, and `git diff -M
+--name-status --cached <base>` says whether it was renamed or deleted. A file
+the index holds and the disk does not keeps its Annotations, and a file the
+disk holds and the index does not, after `git rm --cached`, is `deleted`.
+
+This narrows the range amendment's last sentence: the worktree and plain-file
+Sources still ask the disk, and a patch still asks nothing. It also narrows the
+Consequences' "one extra git call on load, only when a path is missing from the
+worktree": that holds for the worktree Source. A range and a staged Source pay
+one git call on every load that has an annotated path, `git ls-tree` for a range
+and `git ls-files` for a staged Source, to learn what is missing, and the rename
+call only when something is.

@@ -561,5 +561,44 @@ on disk; the head is what the reviewer read, so the disk takes no part."
         (should (equal (revu-render-placement-path placement) "alpha.txt"))
         (should (equal (revu-render-placement-line placement) 3))))))
 
+(defun revu-export-test--shift-beta-on-disk (root path)
+  "Write the index\\='s beta.txt to PATH under ROOT with two lines above it.
+The lines are left unstaged, so the disk and the index differ."
+  (revu-fixture-write-file
+   root path
+   (concat "a new first line\na new second line\n"
+           (revu-diff-show-file root "" "beta.txt"))))
+
+(ert-deftest revu-export-locates-a-staged-review-in-the-index-not-on-disk ()
+  "A staged Annotation is fresh on its line and exports its line in the index.
+Two lines were put in above the Target on disk and left unstaged; the
+index is what the reviewer read, so the disk takes no part."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-staged "staged")
+      (revu-fixture-goto-line-matching "^\\+beta two staged$")
+      (revu-annotate-line "note" "About two")
+      (revu-export-test--shift-beta-on-disk root "beta.txt")
+      (revu-reload)
+      (let ((placement (car (revu-annotate-placements (revu-review) root))))
+        (should (eq (revu-render-placement-state placement) 'fresh))
+        (should (equal (revu-render-placement-line placement) 2)))
+      (revu-export))
+    (let ((text (revu-export-test--exported root "staged")))
+      (should (equal text "## beta.txt:2 (+)\nAbout two\n"))
+      (revu-export-test--should-parse text))))
+
+(ert-deftest revu-export-keeps-a-staged-file-the-disk-does-not-hold ()
+  "A file the index holds keeps its Annotations when the disk lacks it."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-staged "staged")
+      (revu-fixture-goto-line-matching "^\\+beta two staged$")
+      (revu-annotate-line "note" "Not orphaned")
+      (delete-file (expand-file-name "beta.txt" root))
+      (revu-reload)
+      (let ((placement (car (revu-annotate-placements (revu-review) root))))
+        (should (eq (revu-render-placement-state placement) 'fresh))
+        (should (equal (revu-render-placement-path placement) "beta.txt"))
+        (should (equal (revu-render-placement-line placement) 2))))))
+
 (provide 'revu-export-test)
 ;;; revu-export-test.el ends here

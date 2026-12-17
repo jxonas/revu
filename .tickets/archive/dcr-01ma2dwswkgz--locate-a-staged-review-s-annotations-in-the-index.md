@@ -1,12 +1,13 @@
 ---
 id: dcr-01ma2dwswkgz
 title: Locate a staged Review's Annotations in the index
-status: open
+status: closed
 type: bug
 priority: 3
 mode: afk
 created: '2026-12-17T16:38:17.735292356Z'
-updated: '2026-12-17T21:37:24.682461071Z'
+updated: '2026-12-17T21:50:39.929388854Z'
+closed: '2026-12-17T21:50:39.929388854Z'
 links:
 - dcr-01ma28rj6ss2
 - dcr-01ma28gnxmzg
@@ -14,19 +15,19 @@ tags:
 - settled
 acceptance:
 - title: With two unstaged lines put in above a staged line, its Annotation is fresh on the index's line 2 and the revdiff Export writes `## beta.txt:2 (+)`
-  done: false
+  done: true
 - title: A file the index holds and the disk lacks keeps its staged Annotations fresh
-  done: false
+  done: true
 - title: A path `git rm --cached` took out of the index resolves `deleted` and its Annotation is orphaned, though the disk still holds the line
-  done: false
+  done: true
 - title: An Annotation on a path the index holds as intent-to-add, or on a conflicted path, is orphaned with its path `present`, and nothing signals
-  done: false
+  done: true
 - title: '`RET` on a staged line or a staged Annotation lands on the shifted line in the file on disk, follows a rename after `git add -N`, says the file is gone after a plain `mv`, and stays put with a message when the line is not on disk'
-  done: false
+  done: true
 - title: ADR-0003, ADR-0004 and ADR-0006 carry the staged amendments, ADR-0010's RET bullet is replaced and CHANGELOG's Fixed has the entry, each as quoted under Decisions
-  done: false
+  done: true
 - title: '`eldev compile`, `eldev lint` and `eldev test -B` are clean'
-  done: false
+  done: true
 ---
 
 ## Description
@@ -214,3 +215,8 @@ Trial at f1d1d503f75644c943c9ec76d7bc0fac395f62f3 in a scratch worktree, removed
 
 - Reconciled at f1d1d503f75644c943c9ec76d7bc0fac395f62f3.
 
+## Notes
+
+**2026-12-17T21:50:39.929388854Z**
+
+A staged Review reads its current content and resolves its paths in the index (git ls-files --cached, git diff -M --name-status --cached <base>); RET re-locates the index's line in the file on disk through the new revu-diff-resolve-on-disk (index against worktree). Ten tests for the staged twins of the range fix; ADR-0003, -0004, -0006 amendments, ADR-0010 RET bullet and CHANGELOG Fixed entry as approved. eldev compile, lint and test -B (476/476) clean.

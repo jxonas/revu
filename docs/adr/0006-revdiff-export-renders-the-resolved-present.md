@@ -103,3 +103,25 @@ again. So every Export leaves settled Annotations out: the chat Export with or
 without a prefix argument, the revdiff file and the revdiff copy. A Review
 whose every Annotation is settled exports as nothing, which revdiff's plugins
 already read as a review that is complete.
+
+## Amendment: for a staged Review, today is the index
+
+"The consumer of an Export acts on today's files" sent the line numbers of the
+files on disk. For a staged Review that sentence no longer decides the number:
+the Export gives the line as the index has it (ADR-0003's staged amendment).
+A staged diff numbers its added and context lines in the new file, which is
+the index, under the numbering rule ADR-0003 takes from revdiff. So the index's
+number is the one the diff on screen shows beside the Annotation, and the one
+revdiff's own `--staged` review gives the same line.
+
+The cost is known and accepted. With unstaged lines put in above a Target, the
+file on disk holds the line that many lines further down, and the revdiff
+Export, `E` and the revdiff copy, carries only a path and a number and quotes
+nothing, so it sends an agent working in the worktree to the wrong line. The
+chat Export, `W`, quotes each line, so an agent handed that one can find the
+line by its text.
+
+This narrows the range amendment's "Every other Source exports as before": a
+range exports its head's numbers and a staged Review the index's, the worktree
+and plain-file Sources export the disk's, and a patch exports the lines its
+Annotations were recorded on.

@@ -135,13 +135,11 @@ path is not read again for every Annotation on it."
 
 (defun revu-annotate--current-content (root source path)
   "Return PATH as it stands today for SOURCE under ROOT, or nil.
-For a range that is the blob at its recorded head, whatever is checked
-out: the head is what the reviewer read, and the disk may hold another
-branch (ADR-0003\\='s range amendment).  For every other Source it is the file
-on disk."
-  (if (equal (revu-source-kind source) "range")
-      (revu-annotate--head-content root source path)
-    (revu-annotate--file-content root path)))
+That is what `revu-annotate--head-content' reads, so a Placement is
+resolved against what the reviewer read: a range's head and a staged
+Source's index, whatever the disk holds, and the file on disk for every
+other Source (ADR-0003\\='s range and staged amendments)."
+  (revu-annotate--head-content root source path))
 
 (defun revu-annotate--content-of (cache root source path)
   "Return PATH as it stands today for SOURCE under ROOT, cached in CACHE."
@@ -153,20 +151,24 @@ on disk."
   "Return where LINE of PATH, as SOURCE has it today, is on disk under ROOT.
 That is a cons of the path and the line in the file on disk, or nil when
 the file or the line is not there.  LINE nil stands for the whole file,
-which is found at its first line.  Every Source but a range is located
-on disk already, so its PATH and LINE come back as they are when the
-file is there, and LINE is not checked.  A range is located in its head,
-so the line is re-located from the head blob into the file on disk with
-the Anchor search, following a rename made since the head (ADR-0003\\='s
-range amendment)."
-  (if (not (equal (revu-source-kind source) "range"))
+which is found at its first line.  A range is located in its head and a
+staged Source in the index, so the line is re-located from that content
+into the file on disk with the Anchor search.  A range follows a rename
+made since the head, and a staged Source one git sees between the index
+and the worktree (ADR-0003\\='s range and staged amendments).  Every
+other Source is located on disk already, so its PATH and LINE come back
+as they are when the file is there, and LINE is not checked."
+  (if (not (member (revu-source-kind source) '("range" "staged")))
       (and (file-regular-p (expand-file-name path root))
            (cons path (or line 1)))
-    (let* ((head (revu-source-head source))
-           (resolution (and head
-                            (cdar (revu-diff-resolve-paths
-                                   root (revu-source-worktree head)
-                                   (list path)))))
+    (let* ((resolution
+            (if (equal (revu-source-kind source) "staged")
+                (cdar (revu-diff-resolve-on-disk root (list path)))
+              (let ((head (revu-source-head source)))
+                (and head
+                     (cdar (revu-diff-resolve-paths
+                            root (revu-source-worktree head)
+                            (list path)))))))
            (disk-path (pcase resolution
                         ('present path)
                         (`(renamed . ,renamed) renamed)))

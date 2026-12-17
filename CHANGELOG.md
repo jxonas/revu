@@ -95,6 +95,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A staged Review locates its Annotations in the index, not in the files
+  on disk. With unstaged lines above a staged line, an Annotation was
+  drawn under its file's heading as moved and exported with the disk's
+  line number, and one on a file deleted or moved on disk was orphaned.
+  `RET` re-locates the line in the file on disk and stays put when it is
+  not there.
 - A Sidecar whose Source `base`, `head` or `path`, or whose
   `updated`, is not a string is refused on load and on reload, naming
   the field. A number or a JSON null in one of those, or a missing one,

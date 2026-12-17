@@ -458,12 +458,13 @@ sees and nothing else (ADR-0011)."
 
 ;;;; Visiting from a range
 
-(defun revu-keymap-test--shift-alpha-on-disk (root path)
-  "Write feature\\='s alpha.txt to PATH under ROOT with two lines above it."
+(defun revu-keymap-test--shift-on-disk (root revision file path)
+  "Write REVISION\\='s FILE to PATH under ROOT with two lines above it.
+REVISION \"\" reads FILE from the index."
   (revu-fixture-write-file
    root path
    (concat "a new first line\na new second line\n"
-           (revu-diff-show-file root "feature" "alpha.txt"))))
+           (revu-diff-show-file root revision file))))
 
 (ert-deftest revu-visit-re-locates-a-range-line-on-disk ()
   "`RET' on a range's line lands on that line in the file on disk.
@@ -471,7 +472,7 @@ The head has it on line 3; the disk, with two lines put in above, on 5."
   (revu-fixture-in-repo root
     (unwind-protect
         (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
-          (revu-keymap-test--shift-alpha-on-disk root "alpha.txt")
+          (revu-keymap-test--shift-on-disk root "feature" "alpha.txt" "alpha.txt")
           (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
           (revu-keymap-test--press "RET")
           (should (equal (file-truename (buffer-file-name))
@@ -486,7 +487,7 @@ The head has it on line 3; the disk, with two lines put in above, on 5."
         (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
           (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
           (revu-annotate-line "note" "Follow me")
-          (revu-keymap-test--shift-alpha-on-disk root "alpha.txt")
+          (revu-keymap-test--shift-on-disk root "feature" "alpha.txt" "alpha.txt")
           (revu-fixture-goto-line-matching "Follow me")
           (revu-keymap-test--press "RET")
           (should (equal (file-truename (buffer-file-name))
@@ -500,7 +501,7 @@ The head has it on line 3; the disk, with two lines put in above, on 5."
     (unwind-protect
         (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
           (revu-fixture-git-output root "mv" "alpha.txt" "alpha-moved.txt")
-          (revu-keymap-test--shift-alpha-on-disk root "alpha-moved.txt")
+          (revu-keymap-test--shift-on-disk root "feature" "alpha.txt" "alpha-moved.txt")
           (revu-fixture-git-output root "add" "alpha-moved.txt")
           (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
           (revu-keymap-test--press "RET")
@@ -539,12 +540,99 @@ first line even when that line is not the head's."
         (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
           (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
           (revu-annotate-file "note" "The whole file")
-          (revu-keymap-test--shift-alpha-on-disk root "alpha.txt")
+          (revu-keymap-test--shift-on-disk root "feature" "alpha.txt" "alpha.txt")
           (revu-fixture-goto-line-matching "The whole file")
           (revu-keymap-test--press "RET")
           (should (equal (file-truename (buffer-file-name))
                          (file-truename (expand-file-name "alpha.txt" root))))
           (should (equal (line-number-at-pos) 1)))
+      (revu-keymap-test--kill-file-buffers root))))
+
+;;;; Visiting from a staged Review
+
+(ert-deftest revu-visit-re-locates-a-staged-line-on-disk ()
+  "`RET' on a staged line lands on that line in the file on disk.
+The index has it on line 2; the disk, with two unstaged lines above, on 4."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-staged "staged")
+          (revu-keymap-test--shift-on-disk root "" "beta.txt" "beta.txt")
+          (revu-fixture-goto-line-matching "^\\+beta two staged$")
+          (revu-keymap-test--press "RET")
+          (should (equal (file-truename (buffer-file-name))
+                         (file-truename (expand-file-name "beta.txt" root))))
+          (should (equal (line-number-at-pos) 4)))
+      (revu-keymap-test--kill-file-buffers root))))
+
+(ert-deftest revu-visit-re-locates-a-staged-annotation-on-disk ()
+  "`RET' on a staged Annotation lands on its line in the file on disk."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-staged "staged")
+          (revu-fixture-goto-line-matching "^\\+beta two staged$")
+          (revu-annotate-line "note" "Follow me")
+          (revu-keymap-test--shift-on-disk root "" "beta.txt" "beta.txt")
+          (revu-reload)
+          (revu-fixture-goto-line-matching "Follow me")
+          (revu-keymap-test--press "RET")
+          (should (equal (file-truename (buffer-file-name))
+                         (file-truename (expand-file-name "beta.txt" root))))
+          (should (equal (line-number-at-pos) 4)))
+      (revu-keymap-test--kill-file-buffers root))))
+
+(ert-deftest revu-visit-stays-put-on-a-staged-line-the-disk-lacks ()
+  "`RET' on a staged line the file on disk does not hold says so."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-staged "staged")
+          (revu-fixture-write-file root "beta.txt"
+                                   "nothing\nof\nthe\nold\nfile\nis\nleft\n")
+          (revu-fixture-goto-line-matching "^\\+beta two staged$")
+          (let ((buffer (current-buffer))
+                (start (point))
+                (said (ert-with-message-capture said
+                        (revu-keymap-test--press "RET")
+                        said)))
+            (should (string-match-p "not in the file on disk; staying put"
+                                    said))
+            (should (eq (current-buffer) buffer))
+            (should (equal (point) start))))
+      (revu-keymap-test--kill-file-buffers root))))
+
+(ert-deftest revu-visit-follows-a-staged-file-renamed-to-an-intent-to-add-path ()
+  "`RET' on a staged line follows a rename the index sees.
+After `git add -N' on the new name, git pairs the two between the index
+and the worktree (ADR-0003\\='s staged amendment)."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-staged "staged")
+          (revu-keymap-test--shift-on-disk root "" "beta.txt" "beta-moved.txt")
+          (delete-file (expand-file-name "beta.txt" root))
+          (revu-fixture-git-output root "add" "-N" "beta-moved.txt")
+          (revu-fixture-goto-line-matching "^\\+beta two staged$")
+          (revu-keymap-test--press "RET")
+          (should (equal (file-truename (buffer-file-name))
+                         (file-truename
+                          (expand-file-name "beta-moved.txt" root))))
+          (should (equal (line-number-at-pos) 4)))
+      (revu-keymap-test--kill-file-buffers root))))
+
+(ert-deftest revu-visit-says-a-staged-file-moved-with-plain-mv-is-gone ()
+  "`RET' on a staged line of a file moved with `mv' says the file is gone.
+The new name is not in the index, so git sees no rename to follow."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-staged "staged")
+          (rename-file (expand-file-name "beta.txt" root)
+                       (expand-file-name "beta-moved.txt" root))
+          (revu-fixture-goto-line-matching "^\\+beta two staged$")
+          (let ((buffer (current-buffer))
+                (said (ert-with-message-capture said
+                        (revu-keymap-test--press "RET")
+                        said)))
+            (should (string-match-p "There is no beta.txt to visit any more"
+                                    said))
+            (should (eq (current-buffer) buffer))))
       (revu-keymap-test--kill-file-buffers root))))
 
 (provide 'revu-keymap-test)
