@@ -63,8 +63,8 @@ with it.
 ## Amendment: the name is not prompted for, and a Review can be renamed, reopened and discarded
 
 The name prompt on every open was the wrong default for day-to-day use: the
-reviewer opens a Source, annotates, hands the Export off, and only later —
-if at all — decides a Review deserves a name of its own. So the entry
+reviewer opens a Source, annotates, gives the Export to an agent, and only
+later — if at all — decides a Review deserves a name of its own. So the entry
 commands open on the derived name with no prompt; a prefix argument asks for
 one. The derived-name Review is the *scratch* bucket for its Source: it keeps
 resuming, as before, and the open command echoes what it resumed (annotation
@@ -310,9 +310,11 @@ A followed head that has moved goes where its name points now, with no prompt.
 A fixed head, or a Sidecar with no typed record, asks for the tip and offers
 `HEAD`. A prefix argument asks for the tip on any range, so work that changed
 branch can be followed. The base never moves. The typed record takes the new
-tip as it was given. Annotations re-locate against the new head, and a
-Reviewed mark holds wherever a hunk's content did not change, because the
-mark is a digest (ADR-0009).
+tip as it was given. Accepting the offered `HEAD` at the prompt records the
+commit it names, abbreviated, as a fixed head, since `HEAD` moves with every
+checkout; any other answer is recorded as typed. Annotations re-locate against
+the new head, and a Reviewed mark holds wherever a hunk's content did not
+change, because the mark is a digest (ADR-0009).
 
 The new diff is taken before anything is written, so a refusal leaves the
 Review, its files and its buffer as they were. `u` refuses, and says why, for:

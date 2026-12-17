@@ -102,8 +102,10 @@ The thing under review: a diff or a plain file. A diff Source may carry a
 Narrowing. A **patch** is the diff Source recorded as its own text — a
 unified diff pasted from a mail, a review page or another machine, which
 names no Revision this repository need have. A **range** is the diff Source
-between a base Revision and a head Revision; its present is its head, whatever
-is checked out, so the disk takes no part in where its Annotations stand.
+between a base Revision and a head Revision, its **tip**; its present is its
+head, whatever is checked out, so the disk takes no part in where its
+Annotations stand. Only moving the tip changes a range's head, and the Review
+moves with it; its base never moves.
 _Avoid_: Input, document, subject
 
 **Narrowing**:
@@ -118,7 +120,8 @@ that tool was about to show onto a Source. The magit Bridge is the only one.
 _Avoid_: Integration, plugin, extension
 
 **Export**:
-A rendering of a Review in a consumer-facing format, such as revdiff markdown.
+A rendering of a Review in a consumer-facing format: revdiff markdown, or
+the chat Export a **Hand-off** copies for an agent's chat.
 _Avoid_: Output, dump, report
 
 **Hand-off**:

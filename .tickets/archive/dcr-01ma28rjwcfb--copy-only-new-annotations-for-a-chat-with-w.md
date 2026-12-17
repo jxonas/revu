@@ -6,7 +6,7 @@ type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:36.615454850Z'
-updated: '2026-12-17T17:27:57.534464214Z'
+updated: '2026-12-17T18:09:41.688649129Z'
 closed: '2026-12-17T17:27:57.534464214Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
@@ -256,3 +256,7 @@ proposed amendment: the Assumed line on quotes says a staged Review quotes from 
 **2026-12-17T17:27:57.534464214Z**
 
 W runs the chat Export (revu-chat.el): it copies the Annotations not yet handed over, numbered and quoted, marks them sent in the Sidecar and counts the rest in the header; C-u W copies all. The revdiff copy moves to w in the palette; ADR-0006/0010 amended, Hand-off in the glossary, the older hand-off uses renamed to the path and its contract.
+
+**2026-12-17T18:09:41.688649129Z**
+
+By the user's decision (2026-12-17T18:08Z), a staged Review's chat quote reads from the disk, where its Annotations are located, not from the index. This ticket's index wording is superseded; see dcr-01ma2dwswkgz.
