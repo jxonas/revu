@@ -346,6 +346,33 @@ alone. The header counts the Annotations not yet handed over.
 the file since revu read it, `W` refuses, and your last kill stays where it
 was.
 
+### What is new since the Hand-off
+
+`W` also keeps the diff you were looking at, in
+`.revu/hand-offs/<name>.diff`, beside the Sidecar and never in it. From
+then on the Review compares the diff on screen with that one, in worktree,
+staged and range Reviews alike, whether or not you took Reviewed marks:
+
+- A line the diff at the Hand-off did not have is marked with a bar in
+  front of it. The bar is not part of the line: annotating, visiting and
+  copying it work as on any other line.
+- A hunk heading says `new` when none of its lines were there, and
+  `changed` when some were and some were not, or when lines it had are
+  gone. A hunk that only moved in the file says nothing.
+- The header gains a `Hand-off` line counting the changed, new and gone
+  hunks, such as `3 hunks: 1 changed · 1 new · 1 gone`, or `no hunk
+  changed`. Gone hunks are counted and not drawn.
+
+Lines are compared by their text and whether they were added or removed,
+not by their numbers, and a renamed file is compared with the file it was
+before. `revu-reload` and `u` keep comparing with the same Hand-off, so
+you can refresh as often as you like; only the next `W` starts the
+comparison again. Before the first Hand-off none of this is shown. A
+pasted diff and a plain file keep no diff and are not compared. When the
+kept diff is missing or cannot be read, revu says so once and opens the
+Review without the comparison. `revu-rename` moves the kept diff with
+the Review, and `revu-discard` deletes it.
+
 ## Exporting as revdiff markdown
 
 `E` writes `.revu/exports/<name>.md` in the format

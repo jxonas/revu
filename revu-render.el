@@ -83,6 +83,7 @@
 (require 'seq)
 (require 'revu-diff)
 (require 'revu-record)
+(require 'revu-since)
 
 (defface revu-header-label
   '((t :inherit magit-section-heading))
@@ -147,6 +148,13 @@ Not recessive, and deliberately so.  This is the one Reviewed state that
 misleads by staying quiet: a region an agent rewrote under the reviewer
 looks exactly like code nobody has read, so rework cannot be told from
 new work."
+  :group 'revu)
+
+(defface revu-new-since
+  '((t :inherit diff-indicator-added))
+  "Face of the mark on a line new since the Hand-off, and of a hunk\\='s state.
+The mark is a glyph and the state a word, so neither rests on this face
+alone."
   :group 'revu)
 
 (defface revu-moved
@@ -275,7 +283,22 @@ number would be a walk over every line of the file for nothing."
     ("removed" 'diff-removed)
     (_ 'diff-context)))
 
-(defun revu-render-line (path old-path line width)
+(defconst revu-render-new-glyph "\N{LEFT ONE QUARTER BLOCK}"
+  "Glyph in front of a line that is new since the Hand-off.")
+
+(defun revu-render--since-prefix (since)
+  "Return the `line-prefix' a source line takes for SINCE, or nil for none.
+SINCE is `new' for a line new since the Hand-off, `same' for any other
+line of a Review that has a Hand-off to compare with, and nil when it
+has none.  The prefix is display and not text, so the line\\='s text and
+its Target are what they would be without it; every line of a compared
+Review has one, so the marked ones do not stand out of alignment."
+  (pcase since
+    ('new (propertize revu-render-new-glyph 'font-lock-face 'revu-new-since
+                      'face 'revu-new-since))
+    ('same " ")))
+
+(defun revu-render-line (path old-path line width &optional since)
   "Insert LINE of the file at PATH, numbered in WIDTH columns when numbers are on.
 LINE is (ORIGIN NUMBER TEXT).  The number is the line's number in the
 file its Origin counts in -- the old file for a removal, the new file for
@@ -287,18 +310,25 @@ what makes the prefix a view and not a record.
 A removed line is named under OLD-PATH, the path the file had before the
 diff renamed it, because that is the only path the line exists under: it
 is read back from the base blob, and ADR-0004 keeps a Target's path as
-recorded rather than rewriting it later."
+recorded rather than rewriting it later.
+
+SINCE says how the line compares with the diff at the Hand-off, as
+`revu-render--since-prefix' reads it."
   (pcase-let ((`(,origin ,number ,text) line))
-    (insert
-     (propertize
-      (concat (if revu-line-numbers
-                  (propertize (format (format "%%%dd " width) number)
-                              'font-lock-face 'revu-line-number)
-                "")
-              (propertize text 'font-lock-face (revu-render--line-face origin))
-              "\n")
-      'revu-target (list (if (equal origin "removed") old-path path)
-                         number origin)))))
+    (let ((start (point))
+          (prefix (revu-render--since-prefix since)))
+      (insert
+       (propertize
+        (concat (if revu-line-numbers
+                    (propertize (format (format "%%%dd " width) number)
+                                'font-lock-face 'revu-line-number)
+                  "")
+                (propertize text 'font-lock-face (revu-render--line-face origin))
+                "\n")
+        'revu-target (list (if (equal origin "removed") old-path path)
+                           number origin)))
+      (when prefix
+        (put-text-property start (point) 'line-prefix prefix)))))
 
 (defconst revu-render-reviewed-glyph "\N{CHECK MARK}"
   "Glyph marking a heading whose region matches a Reviewed mark.")
@@ -329,15 +359,23 @@ is read, or has not been touched, says so with its glyph alone."
       (propertize text 'font-lock-face
                   (if (eq state 'stale) 'revu-stale 'revu-reviewed)))))
 
-(defun revu-render--heading (text face reviewed)
+(defun revu-render--heading (text face reviewed &optional since)
   "Return the heading TEXT in FACE, carrying the badge for REVIEWED.
-The badge is part of the heading and not of the section\'s body, which is
+The badge is part of the heading and not of the section\\='s body, which is
 what makes a Reviewed mark visible whether the section is folded or open:
 collapsing is one of the two things marking does, and never the only sign
-that it happened."
+that it happened.
+
+SINCE is the hunk\\='s state since the Hand-off, `new' or `changed',
+said as a word between the text and the badge; nil says nothing.  It
+owes nothing to REVIEWED: one compares with the Hand-off, the other with
+a Reviewed mark."
   (let ((badge (revu-render--reviewed-badge reviewed)))
     (concat (propertize text 'font-lock-face
                         (if (eq (car reviewed) 'reviewed) 'revu-reviewed face))
+            (and since (concat "  " (propertize (symbol-name since)
+                                                'font-lock-face
+                                                'revu-new-since)))
             (and badge (concat "  " badge)))))
 
 (defconst revu-render--annotation-indent "    "
@@ -397,13 +435,21 @@ open, as with any fold of their own."
                             (funcall face-for 'revu-reply))
                 "\n")))))
 
-(defun revu-render--lines (hunk file width placements)
+(defun revu-render--lines (hunk file width placements &optional since)
   "Insert the lines of HUNK of FILE, in WIDTH columns, with their PLACEMENTS.
 The Annotations on a line are inserted as sections under it, which is
-what makes them foldable and addressable (ADR-0008)."
+what makes them foldable and addressable (ADR-0008).  SINCE is the
+`revu-since' the lines are marked new by, or nil when the Review has no
+Hand-off to compare with."
   (dolist (line (revu-diff-hunk-lines hunk))
     (revu-render-line (revu-diff-file-path file) (revu-diff-file-old-path file)
-                      line width)
+                      line width
+                      (and since
+                           (if (revu-since-line-new-p
+                                since (revu-diff-file-path file)
+                                (nth 1 line) (nth 0 line))
+                               'new
+                             'same)))
     (dolist (placement (revu-render--placements-at
                         placements (nth 1 line) (nth 0 line)))
       (revu-render-annotation placement))))
@@ -491,11 +537,15 @@ IGNORED is (HIDDEN ANNOTATED ADDED REMOVED): how many Ignored paths the
 buffer hides, how many of those carry Annotations, and the lines they
 add and remove.  Nil while it hides none.
 
+SINCE is (CHANGED NEW GONE), how many hunks are in each state since the
+Hand-off, the hidden Ignored paths left out, or nil while there is no
+Hand-off to compare with.
+
 Everything here is decided before the render is called: this file draws a
 header and derives none of it, exactly as it draws a Reviewed glyph
 `revu-reviewed.el' decided."
   name scratch source narrowing moved size kinds answered unsent settled
-  orphaned reviewed ignored)
+  orphaned reviewed ignored since)
 
 (defconst revu-render--header-label-width 10
   "Columns a header label is padded to, colon included.
@@ -612,6 +662,23 @@ screen."
               (concat ", " (propertize (format "%d with Annotations" annotated)
                                        'font-lock-face 'warning))))))
 
+(defun revu-render--header-since (header)
+  "Return the value the Hand-off line of HEADER carries.
+Each state no hunk is in is left out, and a diff that is what it was at
+the Hand-off says so in words."
+  (pcase-let* ((`(,changed ,new ,gone) (revu-header-since header))
+               (total (+ changed new gone)))
+    (if (zerop total)
+        "no hunk changed"
+      (format "%d %s: %s" total (revu-render--plural total "hunk")
+              (mapconcat #'identity
+                         (delq nil
+                               (list (and (> changed 0)
+                                          (format "%d changed" changed))
+                                     (and (> new 0) (format "%d new" new))
+                                     (and (> gone 0) (format "%d gone" gone))))
+                         " \N{MIDDLE DOT} ")))))
+
 (defun revu-render--header-moved (header)
   "Return the value the Head line of HEADER carries.
 The Review stays on the commit it recorded: the line says only that it
@@ -654,6 +721,9 @@ on."
              "Annotations" (revu-render--header-annotations header)))
     (insert (revu-render--header-line
              "Reviewed" (revu-render--header-reviewed header)))
+    (when (revu-header-since header)
+      (insert (revu-render--header-line
+               "Hand-off" (revu-render--header-since header))))
     (when (revu-header-ignored header)
       (insert (revu-render--header-line
                "Ignored" (revu-render--header-ignored header))))
@@ -706,7 +776,7 @@ called only when it is there: revu depends on evil in no way (ADR-0010)."
     (evil-exit-visual-state)))
 
 (defun revu-render-diff (files &optional hidden-p placements keep-p state-p
-                               header)
+                               header since)
   "Render FILES, a list of `revu-diff-file', into the current buffer.
 HIDDEN-P is called with the value of each file and hunk section and
 decides whether that section is rendered collapsed; a Reviewed mark
@@ -720,9 +790,11 @@ Source.  STATE-P is called with the value of each file and hunk section
 and returns the Reviewed state to badge its heading with; the render
 knows marks only through it.  HEADER is the `revu-header' the buffer
 opens with, decided by the caller like everything else here; nil renders
-no header at all.  Point is left on the same line of the Source it was
-on, at the same column and the same height, or as near to that as this
-render can put it."
+no header at all.  SINCE is the `revu-since' that marks the lines and
+hunks new since the Hand-off, or nil when there is none to compare with.
+Point is left on the same line of the Source it was on, at the same
+column and the same height, or as near to that as this render can put
+it."
   (revu-render--drop-selection)
   (let* ((inhibit-read-only t)
          ;; A section's `start', `content' and `end' are plain positions
@@ -808,8 +880,10 @@ render can put it."
                         (revu-render--heading (revu-diff-hunk-header hunk)
                                               'revu-hunk-heading
                                               (and state-p
-                                                   (funcall state-p value))))
-                      (revu-render--lines hunk file width mine))))))))))
+                                                   (funcall state-p value))
+                                              (revu-since-hunk-state
+                                               since value)))
+                      (revu-render--lines hunk file width mine since))))))))))
     ;; Building the tree only resolves each section's visibility into its
     ;; `hidden' slot; what hides text is an invisible overlay, and only
     ;; `magit-section-hide' makes one.  Magit's own applier walks the tree

@@ -1,44 +1,45 @@
 ---
 id: dcr-01ma28rk9zxk
 title: Mark what is new since the Hand-off
-status: open
+status: closed
 type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:37.050311660Z'
-updated: '2026-12-17T17:54:57.369560260Z'
+updated: '2026-12-17T18:04:45.809957629Z'
+closed: '2026-12-17T18:04:45.809957629Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: A line edited inside a hunk after W is marked new and its hunk says changed, while the other lines of that hunk are unmarked
-  done: false
+  done: true
 - title: A hunk that only shifted in the file is unchanged, and one that lost lines is changed
-  done: false
+  done: true
 - title: The header counts changed, new and gone hunks, and says nothing of this before the first Hand-off
-  done: false
+  done: true
 - title: Two hunks merged into one, repeated identical lines, a renamed file and an untracked file are compared as decided
-  done: false
+  done: true
 - title: It works in worktree, staged and range Reviews, and survives several reloads and closing and reopening the Review
-  done: false
+  done: true
 - title: A missing or unreadable saved diff is said once and the Review opens without a comparison
-  done: false
+  done: true
 - title: Rename moves the saved diff and discard deletes it
-  done: false
+  done: true
 - title: With the Sidecar changed on disk, W refuses and the saved diff is as it was
-  done: false
+  done: true
 - title: Annotating, visiting and copying on a marked line work as on any other
-  done: false
+  done: true
 - title: The render cost test covers a Review with a Hand-off through the real render
-  done: false
+  done: true
 - title: GLOSSARY gains New since the Hand-off, ADR-0005 is amended, and README and CHANGELOG describe it
-  done: false
+  done: true
 - title: eldev test -B, eldev lint and eldev compile are clean
-  done: false
+  done: true
 - title: A patch or plain-file Review keeps no diff and shows no comparison
-  done: false
+  done: true
 - title: The Hand-off count leaves out the hidden Ignored paths of the diff on screen, and a rename onto a name whose kept diff is still there is refused
-  done: false
+  done: true
 - title: An edit to a context line between two changes marks only that line, and a rename staged after the Hand-off keeps the lines it had
-  done: false
+  done: true
 deps:
 - dcr-01ma28rjwcfb
 tags:
@@ -199,3 +200,12 @@ Trial (2026-12-17, scratch worktree detached at 761f9b2, then the patch re-appli
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
 
+## Notes
+
+**2026-12-17T18:00:43.922785611Z**
+
+land: the Assumed buffer-local filter-buffer-substring-function was dropped. magit-section-mode already filters copies through magit-section--remove-text-properties, which strips every property (the line-prefix mark included); revu's setq-local replaced that advice, so copies carried magit-section, revu-target and face properties. Criterion 9 holds through magit's filter, asserted by revu-since-marked-lines-annotate-visit-and-copy-as-any-other (M-w yields text with no properties).
+
+**2026-12-17T18:04:45.809957629Z**
+
+W keeps the diff on screen under .revu/hand-offs/; worktree, staged and range Reviews mark lines new since the Hand-off, say new or changed on hunk headings and count changed, new and gone hunks on a Hand-off header line. Rename moves the kept diff, discard deletes it; ADR-0005 amended, GLOSSARY, README and CHANGELOG updated.

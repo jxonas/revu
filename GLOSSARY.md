@@ -124,4 +124,10 @@ _Avoid_: Output, dump, report
 **Hand-off**:
 The moment the reviewer copies Annotations for an agent's chat with `W`.
 Each Annotation copied is marked as sent and keeps the number it was given.
+The Review keeps the diff as it was then.
 _Avoid_: Send, submit, handoff (the path and its contract)
+
+**New since the Hand-off**:
+Said of a line, or of the hunk holding it, that the diff at the Hand-off did
+not have. Derived, never persisted.
+_Avoid_: Changed, fresh (an Anchor state)

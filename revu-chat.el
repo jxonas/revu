@@ -27,10 +27,12 @@
 ;;
 ;; Copying is the Hand-off, and it writes the Sidecar: each Annotation
 ;; copied gets its number at its first copy and is marked as sent, so
-;; the next copy carries only what is new or edited since.  The order is
-;; fixed: the write guard first, then the Sidecar, then the render, and
-;; the kill ring last, so a refusal leaves the reviewer's last kill where
-;; it was.
+;; the next copy carries only what is new or edited since.  It also
+;; keeps the diff on screen beside the Sidecar, which is what the Review
+;; then marks what is new against (ADR-0005's amendment).  The order is
+;; fixed: the write guard first, then the diff, then the Sidecar, then
+;; the render, and the kill ring last, so a refusal leaves the
+;; reviewer's last kill where it was.
 
 ;;; Code:
 
@@ -49,6 +51,8 @@
 (defvar revu--files)
 (declare-function revu-review "revu")
 (declare-function revu-render "revu")
+(declare-function revu--compare "revu")
+(declare-function revu--keep-hand-off-diff "revu")
 
 (defconst revu-chat-quote-limit 10
   "How many lines an item quotes before it is shortened in the middle.")
@@ -275,10 +279,13 @@ content, from FILES, the parsed Source the buffer draws."
 With ALL, interactively a prefix argument, copy every Annotation not
 settled.  A settled one is never copied, with or without ALL.  Each
 one copied is given a number at its first copy and marked as sent, in
-the Sidecar, before the text goes on the kill ring.  Return the text
+the Sidecar, before the text goes on the kill ring.  The diff on screen
+is kept beside the Sidecar first, for a worktree, staged or range
+Review, and what is new since is marked against it.  Return the text
 copied, or nil when there is nothing to copy: then nothing is written
 and the kill ring is left alone.  Signal `revu-sidecar-changed' when the
-Sidecar changed on disk; then too nothing is written or copied."
+Sidecar changed on disk; then too nothing is written or copied, the
+kept diff included."
   (interactive "P")
   (let* ((review (revu-review))
          (chosen (seq-filter
@@ -310,7 +317,10 @@ been handed over (a prefix argument copies those again)"))
                                  (revu-chat--annotation placement)))
                               chosen)))
              (text (revu-chat-text handed chosen revu--files default-directory)))
+        (revu-sidecar-ensure-unchanged revu--sidecar)
+        (revu--keep-hand-off-diff)
         (revu-sidecar-write revu--sidecar handed)
+        (revu--compare)
         (revu-render)
         (kill-new text)
         (message "Handed off %d Annotation%s; the text is on the kill ring"

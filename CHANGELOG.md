@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- After a Hand-off, a worktree, staged or range Review marks what is new
+  since: a bar in front of each line the diff at the Hand-off did not
+  have, `new` or `changed` on the heading of each hunk new or changed
+  since, and a `Hand-off` line in the header counting the changed, new
+  and gone hunks. `W` keeps the diff on screen in `.revu/hand-offs/`, beside the
+  Sidecar, and only the next `W` replaces it, so `revu-reload` and `u`
+  keep comparing with the same one. `revu-rename` moves it and
+  `revu-discard` deletes it. When the kept diff is missing or
+  unreadable, revu says so once and opens the Review without the
+  comparison.
 - `S` settles the Annotation at point, and `S` again unsettles it. A
   settled Annotation is drawn folded and dimmed, and `TAB` still opens
   it. It is left out of every copy and Export: `W` with or without a

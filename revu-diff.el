@@ -229,7 +229,7 @@ of them as a Revision."
 
 (defconst revu-diff--untracked-exclude "--exclude=/.revu/"
   "The `git ls-files' argument keeping a Review from listing its own state.
-The Review\\='s own Sidecar and Export are written under
+The Review\\='s own Sidecar, Export and kept diff are written under
 `revu-directory-name' -- spelled out here because that lives a layer
 above this file -- and a Review that listed the file it is being written
 into would carry a file whose content changed with every Annotation.
@@ -538,6 +538,32 @@ that it changed."
           (setq old (1+ old) new (1+ new)))))
       (close-file))
     (nreverse files)))
+
+(defun revu-diff-text (files)
+  "Return FILES, a parsed diff, as unified diff text.
+Parsing the text with `revu-diff-parse' gives FILES back.  The text
+holds each file\\='s header, its rename or its status, and its hunks with
+their lines as the diff wrote them.  What the parse does not keep is
+lost: the `index' line, each file\\='s own mode (an added or deleted
+file is written with mode 100644), and the note that a file ends with
+no newline."
+  (mapconcat
+   (lambda (file)
+     (let ((path (revu-diff-file-path file))
+           (old-path (revu-diff-file-old-path file)))
+       (concat
+        (format "diff --git a/%s b/%s\n" old-path path)
+        (pcase (revu-diff-file-status file)
+          ("added" "new file mode 100644\n")
+          ("deleted" "deleted file mode 100644\n")
+          ("renamed" (format "rename from %s\nrename to %s\n" old-path path)))
+        (mapconcat
+         (lambda (hunk)
+           (concat (revu-diff-hunk-header hunk) "\n"
+                   (mapconcat (lambda (line) (concat (nth 2 line) "\n"))
+                              (revu-diff-hunk-lines hunk) "")))
+         (revu-diff-file-hunks file) ""))))
+   files ""))
 
 (provide 'revu-diff)
 ;;; revu-diff.el ends here

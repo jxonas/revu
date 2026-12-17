@@ -326,3 +326,24 @@ new ends, and its files and buffer move as `revu-rename` moves them. So `a..b`
 becomes `a..c`, and `main..feature` keeps its name. A name the reviewer chose
 is kept, and so is the name of a Review with no typed record, since nothing
 says what was typed.
+
+## Amendment: a Hand-off keeps the diff it was made on, beside the Sidecar
+
+To show what is new since the Hand-off (ADR-0006's amendment), a Review needs
+the diff as the reviewer saw it at that moment. The Sidecar is the wrong place
+for it: agents read the Sidecar, and a diff can be large. So each Hand-off
+writes the unified diff text, as it was shown, to one file per Review. The
+file sits in a directory of its own under `.revu/`, named for the glossary
+noun as `reviews/` and `exports/` are. Each Hand-off overwrites it, and no
+history is kept. It is written after the write guard and before the Sidecar.
+Every command that moves or deletes a Review's Sidecar moves or deletes this
+file too. A patch or plain-file Review saves none. The `/.revu/` exclusion of
+the untracked-files amendment already keeps it out of a worktree Review.
+
+What is new is derived, never persisted, as Anchor state is. The saved text
+goes through the same parser as the Source. Files are paired by path, following
+a rename, and their added and removed lines are aligned in order by Origin and
+text. Only a Hand-off replaces the saved diff. Reload and a move of the tip
+compare with the diff already saved, so any number of passes keep comparing
+with what was handed over. A missing or unreadable saved diff means there is
+nothing to compare with, and revu says so once.

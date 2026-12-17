@@ -72,14 +72,16 @@ a test can make the whole difference be an untracked file."
       (should-not (member "notes.log" paths)))))
 
 (ert-deftest revu-untracked-review-state-does-not-appear ()
-  "The Review never lists its own Sidecar and Export as files to review."
+  "A Review never lists its Sidecar, Export or kept diff as files to review."
   (revu-fixture-in-repo root
     (revu-fixture-write-file root ".revu/reviews/worktree.json" "{}\n")
     (revu-fixture-write-file root ".revu/exports/worktree.md" "# Export\n")
+    (revu-fixture-write-file root ".revu/hand-offs/worktree.diff" "")
     (let ((paths (revu-untracked-test--paths
                   (revu-untracked-test--worktree-text root))))
       (should-not (member ".revu/reviews/worktree.json" paths))
-      (should-not (member ".revu/exports/worktree.md" paths)))))
+      (should-not (member ".revu/exports/worktree.md" paths))
+      (should-not (member ".revu/hand-offs/worktree.diff" paths)))))
 
 (ert-deftest revu-untracked-obeys-the-narrowing ()
   "A Narrowing limits untracked files exactly as it limits tracked ones."

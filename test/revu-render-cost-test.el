@@ -55,9 +55,14 @@ populations, clear of both.")
   (let* ((start (1+ (* index revu-render-cost-test-lines)))
          (lines (cl-loop for offset below revu-render-cost-test-lines
                          for number = (+ start offset)
-                         collect (list (if (zerop (% offset 3)) "added" "context")
+                         for added = (zerop (% offset 3))
+                         collect (list (if added "added" "context")
                                        number
-                                       (format " line %d of hunk %d"
+                                       ;; The text opens with its Origin,
+                                       ;; as a parsed diff's does, so the
+                                       ;; Source reads back from its text.
+                                       (format "%sline %d of hunk %d"
+                                               (if added "+" " ")
                                                number index)))))
     (revu-diff-hunk-create
      :header (format "@@ -%d,%d +%d,%d @@"
@@ -178,6 +183,57 @@ make it ask the question of every hunk there is."
                                                      root))
                    100))
         (should (< header (* revu-render-cost-test-header-share drawing)))))))
+
+(defconst revu-render-cost-test-hand-off-share 1.5
+  "How much more a render with a Hand-off may cost than one without.
+Marking what is new is a lookup per line in a table made before the
+render, so the render should cost what it did.  On the Source of
+`revu-render-cost-test--files', with the first hunk of every file one
+line longer than at the Hand-off, it measured the same to within a
+hundredth.")
+
+(defun revu-render-cost-test--handed-off (files)
+  "Return FILES as they were at a Hand-off: each first hunk a line shorter."
+  (mapcar (lambda (file)
+            (let ((hunk (car (revu-diff-file-hunks file))))
+              (revu-diff-file-create
+               :path (revu-diff-file-path file)
+               :old-path (revu-diff-file-old-path file)
+               :status (revu-diff-file-status file)
+               :hunks (cons (revu-diff-hunk-create
+                             :header (revu-diff-hunk-header hunk)
+                             :old-start (revu-diff-hunk-old-start hunk)
+                             :new-start (revu-diff-hunk-new-start hunk)
+                             :lines (cdr (revu-diff-hunk-lines hunk)))
+                            (cdr (revu-diff-file-hunks file))))))
+          files))
+
+(ert-deftest revu-render-cost-with-a-hand-off-is-what-it-was-without ()
+  "A Review with a Hand-off renders at the cost of one without, render after render.
+The Hand-off is a real one: its diff is kept where the Review keeps it,
+the Review records it, and the comparison is made the way a reload
+makes it, so the render timed is the one the reviewer pays for."
+  (let ((files (revu-render-cost-test--files))
+        (seconds nil))
+    (garbage-collect)
+    (revu-render-cost-test-in-review root files
+      (revu-render)
+      (let ((without (revu-render-cost-test--seconds #'revu-render)))
+        (revu-sidecar-write-text (revu-hand-off-file-name "cost" root)
+                                 (revu-diff-text
+                                  (revu-render-cost-test--handed-off files)))
+        (revu-sidecar-write revu--sidecar
+                            (revu-review-hand-off (revu-review) nil))
+        (should-not (revu--compare))
+        (should (equal (revu-since-counts revu--since)
+                       (list revu-render-cost-test-files 0 0)))
+        (dotimes (_ revu-render-cost-test-renders)
+          (push (revu-render-cost-test--seconds #'revu-render) seconds))
+        (setq seconds (nreverse seconds))
+        (should (< (car (last seconds))
+                   (* revu-render-cost-test-growth (car seconds))))
+        (should (< (car (last seconds))
+                   (* revu-render-cost-test-hand-off-share without)))))))
 
 (ert-deftest revu-render-gives-a-section-positions-that-cannot-outlive-it ()
   "Every section of a review buffer holds plain positions, not markers.

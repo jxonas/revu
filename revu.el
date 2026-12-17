@@ -27,7 +27,8 @@
 ;; read-only buffer, and persists the reviewer's Annotations as a
 ;; Sidecar: one JSON file per Review under
 ;; `<project-root>/.revu/reviews/', with the Exports written beside it
-;; under `<project-root>/.revu/exports/'.  The Sidecar is the review
+;; under `<project-root>/.revu/exports/' and the diff each Hand-off keeps
+;; under `<project-root>/.revu/hand-offs/'.  The Sidecar is the review
 ;; state itself, and the record AI agents and scripts read.
 ;;
 ;; This file carries the package entry points and the helpers that
@@ -81,6 +82,7 @@
 (require 'revu-render)
 (require 'revu-reviewed)
 (require 'revu-sidecar)
+(require 'revu-since)
 
 (defgroup revu nil
   "Review diffs and files with exportable annotations."
@@ -95,6 +97,9 @@
 
 (defconst revu-exports-directory-name "exports"
   "Name of the directory under `revu-directory-name' holding Exports.")
+
+(defconst revu-hand-offs-directory-name "hand-offs"
+  "Name of the directory under `revu-directory-name' holding kept diffs.")
 
 (defun revu-project-root (path)
   "Return the root of the project containing PATH, as a directory name.
@@ -141,6 +146,28 @@ can never collide with another kind of file and `revu-open' has one
 directory to read (ADR-0005\\='s amendment).  Nothing is created."
   (expand-file-name (concat name ".md")
                     (revu-directory revu-exports-directory-name path)))
+
+(defun revu-hand-off-file-name (name &optional path)
+  "Return the file the diff of the last Hand-off of the Review NAME is kept in.
+PATH names the project to look in, and defaults to `default-directory'.
+It lives under `revu-hand-offs-directory-name', beside the Sidecar and
+never in it: agents read the Sidecar, and a diff can be large
+\(ADR-0005\\='s amendment).  Nothing is created."
+  (expand-file-name (concat name ".diff")
+                    (revu-directory revu-hand-offs-directory-name path)))
+
+(defconst revu--review-file-namers
+  (list #'revu-export-file-name #'revu-hand-off-file-name)
+  "The functions that name a Review\\='s files besides its Sidecar.
+Each takes a Review name and a project path, as `revu-export-file-name'
+does.  Renaming a Review moves these files and discarding it deletes
+them.")
+
+(defun revu-hand-off-keeps-diff-p (source)
+  "Return non-nil when a Hand-off over SOURCE has a diff to keep.
+A worktree, staged or range Source has; a patch never changes and a
+plain file is no diff, so neither has anything to compare with."
+  (member (revu-source-kind source) '("worktree" "staged" "range")))
 
 ;;;; The review buffer
 
@@ -201,6 +228,54 @@ to raise it."
                (or (revu-diff-describe-revision default-directory revision)
                    revision)
                revu--revisions)))
+
+(defvar-local revu--since nil
+  "What this buffer\\='s Source has that the diff at the last Hand-off did not.
+A `revu-since', or nil while there is no Hand-off to compare with.  It
+is made when the Source or the kept diff changes and kept between
+renders, so a render compares nothing.")
+
+(defvar-local revu--since-said nil
+  "Non-nil once this buffer has said its kept diff cannot be compared with.
+A missing or unreadable kept diff is said once, not on every reload.  A
+comparison that succeeds clears it, so a kept diff lost again is said
+again.")
+
+(defun revu--compare ()
+  "Compare this buffer\\='s Source with the diff kept at its last Hand-off.
+Set `revu--since' and return what to tell the reviewer, or nil.  Before
+the first Hand-off, and for a Source whose Hand-off keeps no diff, there
+is nothing to compare with and nothing to say.  A missing or unreadable
+diff leaves the Review with no comparison, and is said the first time
+only."
+  (let* ((review (revu-review))
+         (name (revu-review-name review)))
+    (setq revu--since nil)
+    (when (and (revu-review-handed-off review)
+               (revu-hand-off-keeps-diff-p (revu-review-source review)))
+      (let* ((file (revu-hand-off-file-name name default-directory))
+             (saved (revu-since-read file)))
+        (if (and saved (symbolp saved))
+            (unless revu--since-said
+              (setq revu--since-said t)
+              (if (eq saved 'missing)
+                  (format "No diff was kept at the last Hand-off of %s; \
+nothing to compare with until the next one" name)
+                (format "The diff kept at the last Hand-off of %s cannot be \
+read (%s); nothing to compare with until the next one" name file)))
+          (setq revu--since (revu-since-compare saved revu--files)
+                revu--since-said nil)
+          nil)))))
+
+(defun revu--keep-hand-off-diff ()
+  "Keep the diff on screen as the one this buffer\\='s Review was handed off on.
+A worktree, staged or range Review writes it over the one kept before;
+any other keeps none.  The caller has checked the write guard."
+  (let ((review (revu-review)))
+    (when (revu-hand-off-keeps-diff-p (revu-review-source review))
+      (revu-sidecar-write-text
+       (revu-hand-off-file-name (revu-review-name review) default-directory)
+       (revu-diff-text revu--files)))))
 
 (defvar-local revu--moved nil
   "Where the name this buffer\\='s range head follows has gone, or nil.
@@ -290,7 +365,8 @@ read a second time.  IGNORED is the paths this render leaves out because
                           placements)
      :reviewed (revu--header-reviewed review counted source)
      :moved revu--moved
-     :ignored (revu-ignore-figure ignored placements (cdr split)))))
+     :ignored (revu-ignore-figure ignored placements (cdr split))
+     :since (and revu--since (revu-since-counts revu--since ignored)))))
 
 (defun revu-render ()
   "Render the current review buffer from the state it carries.
@@ -309,7 +385,8 @@ something to say about them does not read every file a second time."
                                           (revu-reviewed-keep-p review
                                                                 revu--files))
                       (revu-reviewed-state-p review revu--files)
-                      (revu--header review placements ignored))
+                      (revu--header review placements ignored)
+                      revu--since)
     placements))
 
 (defun revu--file-content (file)
@@ -389,7 +466,9 @@ files the reviewer asked for (ADR-0005\\='s amendment)."
 This is the return leg (ADR-0007): an agent answers a `question' by
 writing a Reply, and may append Annotations of its own, and this is where
 the reviewer sees them.  Both sides are read in one pass, so the
-Annotations are re-anchored against the Source as it is now.
+Annotations are re-anchored against the Source as it is now.  The
+Source is compared again with the diff kept at the last Hand-off, the
+same diff as before: only the next Hand-off replaces it.
 
 Nothing is merged.  A Sidecar this revu cannot read refuses loudly and
 names where the trouble is; the buffer keeps the Review it was showing
@@ -407,8 +486,10 @@ and the file is left as the agent wrote it, for the reviewer to look at."
           ;; gesture that says so: what a memo of a failed lookup would
           ;; otherwise hold until the buffer was built again.
           revu--revisions nil)
-    (revu-render)
-    (message "Reloaded %s" (revu-sidecar-file revu--sidecar))))
+    (let ((notice (revu--compare)))
+      (revu-render)
+      (message "Reloaded %s%s" (revu-sidecar-file revu--sidecar)
+               (if notice (concat "; " notice) "")))))
 
 ;;;###autoload
 (defun revu-force-write ()
@@ -438,12 +519,14 @@ Review the rename meant to keep would be the one that went missing."
 
 (defun revu--check-name-free (name)
   "Signal a `user-error' naming what is in the way when NAME is taken.
-The Sidecar and the Export are checked: a Review that keeps its Export
-is not moved on top of one somebody left behind.  So is the buffer the
-name would take, which may be another project\\='s Review: a buffer that
+The Sidecar, the Export and the kept diff are checked: a Review is not
+moved on top of files somebody left behind.  So is the buffer the name
+would take, which may be another project\\='s Review: a buffer that
 cannot be renamed is found before any file moves."
-  (dolist (taken (list (revu-sidecar-file-name name default-directory)
-                       (revu-export-file-name name default-directory)))
+  (dolist (taken (cons (revu-sidecar-file-name name default-directory)
+                       (mapcar (lambda (namer)
+                                 (funcall namer name default-directory))
+                               revu--review-file-namers)))
     (when (file-exists-p taken)
       (user-error "There is already a Review called %s: %s" name taken)))
   (when (get-buffer (revu-buffer-name name))
@@ -451,20 +534,21 @@ cannot be renamed is found before any file moves."
 
 (defun revu--move-review-files (old name)
   "Move this buffer\\='s Review files from the name OLD to NAME.
-The Sidecar moves, and so does the Export when there is one, and the
-buffer\\='s Sidecar points at the new file.  The caller has checked the
-write guard and that NAME is free."
-  (let ((file (revu-sidecar-file-name name default-directory))
-        (export (revu-export-file-name old default-directory))
-        (renamed (revu-export-file-name name default-directory)))
+The Sidecar moves, and so do the Export and the kept diff when they
+exist, and the buffer\\='s Sidecar points at the new file.  The caller
+has checked the write guard and that NAME is free."
+  (let ((file (revu-sidecar-file-name name default-directory)))
     (rename-file (revu-sidecar-file revu--sidecar) file)
-    (when (file-exists-p export)
-      (make-directory (file-name-directory renamed) t)
-      (rename-file export renamed))
+    (dolist (namer revu--review-file-namers)
+      (let ((from (funcall namer old default-directory))
+            (to (funcall namer name default-directory)))
+        (when (file-exists-p from)
+          (make-directory (file-name-directory to) t)
+          (rename-file from to))))
     (setf (revu-sidecar-file revu--sidecar) file)))
 
 (defun revu-rename (name)
-  "Rename this Review to NAME, moving its Sidecar and its Export with it.
+  "Rename this Review to NAME, with its Sidecar, Export and kept diff.
 The decision to keep a Review usually arrives after the annotating, so
 the scratch bucket a Source opens in is renamed rather than started
 again (ADR-0005's amendment).  The write guard holds here like anywhere
@@ -535,7 +619,8 @@ for the tip and offer HEAD; so does any range with ASK, interactively a
 prefix argument.  The base never moves.  Annotations are re-located
 against the new head, and a Reviewed mark holds wherever a hunk did not
 change.  A Review still called the name derived from what was typed is
-renamed after its new ends, its Sidecar, Export and buffer with it.
+renamed after its new ends, its Sidecar, Export, kept diff and buffer
+with it.
 
 The new diff is taken before anything is written, so a refusal leaves
 the Review, its files and its buffer as they were.  It refuses a Source
@@ -579,10 +664,12 @@ and a Sidecar changed on disk (ADR-0005\\='s amendment)."
         (setq revu--files files
               revu--moved (revu--look-up-moved (revu-review-source (revu-review))
                                                root))
-        (revu-render)
-        (message "Moved %s to %s%s" old
-                 (revu--abbreviated-revision root commit)
-                 (if (equal name old) "" (format ", now called %s" name)))))))
+        (let ((notice (revu--compare)))
+          (revu-render)
+          (message "Moved %s to %s%s%s" old
+                   (revu--abbreviated-revision root commit)
+                   (if (equal name old) "" (format ", now called %s" name))
+                   (if notice (concat "; " notice) "")))))))
 
 (defun revu--reviews (root)
   "Return every Review persisted under ROOT, most recently updated first.
@@ -650,7 +737,7 @@ Narrowing and all, so a Review reopens over what it was taken over."
     (revu--open source (lambda () (revu--source-files source root)) name)))
 
 (defun revu-discard ()
-  "Throw this Review away: its Sidecar, its Export, and its buffer.
+  "Throw this Review away: its Sidecar, Export, kept diff and buffer.
 The write guard holds, so a Sidecar an agent wrote to since revu read it
 refuses to be deleted until the reviewer has reloaded and seen what is
 in it."
@@ -658,9 +745,10 @@ in it."
   (let ((name (revu-review-name (revu-review)))
         (sidecar revu--sidecar))
     (revu-sidecar-ensure-unchanged sidecar)
-    (let ((export (revu-export-file-name name default-directory)))
-      (when (file-exists-p export)
-        (delete-file export)))
+    (dolist (namer revu--review-file-namers)
+      (let ((file (funcall namer name default-directory)))
+        (when (file-exists-p file)
+          (delete-file file))))
     (delete-file (revu-sidecar-file sidecar))
     (kill-buffer)
     (message "Discarded %s" name)))
@@ -816,7 +904,8 @@ echoed as what it is."
                       (revu-sidecar-open file
                                          (revu-review-create name source))))
          (buffer (get-buffer-create (revu-buffer-name name)))
-         (placements nil))
+         (placements nil)
+         (notice nil))
     (with-current-buffer buffer
       (unless (derived-mode-p 'revu-mode)
         (revu-mode))
@@ -824,11 +913,15 @@ echoed as what it is."
             revu--sidecar sidecar
             revu--files files
             revu--moved (revu--look-up-moved recorded root)
+            notice (revu--compare)
             placements (revu-render)))
     (pop-to-buffer buffer)
     (revu--resumed-message (revu-sidecar-review sidecar) root
                            (revu--parted-revisions recorded source names)
                            placements)
+    ;; Said last, so the resume echo does not cover it.
+    (when notice
+      (message "%s" notice))
     buffer))
 
 (defun revu--read-since-revision ()

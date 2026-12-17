@@ -82,12 +82,13 @@ Review this revu understands; the file is left untouched either way."
                                        :review (revu-review-decode text))))
       (revu--sidecar-note-state sidecar text))))
 
-(defun revu--sidecar-write-text (file text)
+(defun revu-sidecar-write-text (file text)
   "Write TEXT to FILE atomically, through a temporary file in its directory.
 A reader never sees a half-written Sidecar: the rename is the moment the
-new Review becomes the file.  The directory is made when it is not there
-yet: the write is what brings a Review into being on disk, so it is the
-write that brings its directory."
+new Review becomes the file.  The diff a Hand-off keeps beside the
+Sidecar is written the same way.  The directory is made when it is not
+there yet: the write is what brings a Review into being on disk, so it
+is the write that brings its directory."
   (let* ((directory (file-name-directory file))
          (temporary (progn
                       (make-directory directory t)
@@ -105,7 +106,7 @@ write that brings its directory."
 (defun revu--sidecar-store (sidecar review)
   "Write REVIEW to SIDECAR's file and remember it.  Return SIDECAR."
   (let ((text (revu-review-encode review)))
-    (revu--sidecar-write-text (revu-sidecar-file sidecar) text)
+    (revu-sidecar-write-text (revu-sidecar-file sidecar) text)
     (setf (revu-sidecar-review sidecar) review)
     (revu--sidecar-note-state sidecar text)))
 
