@@ -92,3 +92,10 @@ and `revu-export-kill` keeps a place in the palette alone, on `w`. The
 exception the `W` amendment above names still holds, for the same reason:
 `E` and `W` are the Export keys, and both keep their letters over evil's
 WORD motions.
+
+## Amendment: `S` settles an Annotation
+
+Settling (ADR-0007's amendment) happens on every pass, once for each Annotation
+an agent dealt with, so it has a key: `S`, in the canonical map, in normal and
+motion states, and in the palette. In evil, `S` substitutes a line, which a
+read-only render has nothing for, and it is no motion.

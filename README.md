@@ -152,6 +152,7 @@ up, `1` to `4` show levels, `q` buries the buffer. revu adds:
 | `a` | `a` | Annotate what point is on: a selection, a line, a file heading, or the header for the whole Review |
 | `e` | `e` | Edit the Annotation at point |
 | `k` | `x` | Delete the Annotation at point |
+| `S` | `S` | Settle the Annotation at point, or unsettle it |
 | `r` | `r` | Toggle the Reviewed mark on the hunk or file at point |
 | `E` | `E` | Export the Review as revdiff markdown and hand the file to an agent |
 | `W` | `W` | Copy the Annotations not yet handed over, numbered and quoted, for an agent's chat (the Hand-off) |
@@ -184,6 +185,12 @@ context on either side, and every render re-locates it against the file
 as it is now. An Annotation is shown as `fresh` when its line is where it
 was, `moved` when it was found elsewhere, and `orphaned` when it was not
 found at all.
+
+`S` settles the Annotation at point once it needs nothing more, such as
+when the agent has dealt with it. A settled Annotation is drawn folded
+and dimmed; `TAB` opens it to read it. It is left out of every copy and
+Export, and the header counts it. `S` again unsettles it. Only you
+settle: revu never does it for you, and an agent's Reply does not.
 
 ### The header
 
@@ -289,6 +296,8 @@ ring together with the contract an agent writes under:
 
 > Answer a question by setting that Annotation's reply string. Append your
 > own Annotations with fresh ULIDs. Delete nothing and reorder nothing.
+> An Annotation with settled needs nothing more: leave it alone, and do
+> not set or clear settled.
 > Keep the JSON valid, and preserve every field you do not understand.
 
 When the agent is done, `g` reloads. Replies appear under their questions
@@ -328,9 +337,10 @@ was made on and says it was not found.
 Each Annotation keeps its number for good: the buffer shows it beside the
 Kind, and a deleted number is never given again. The next `W` copies only
 what you added since, and an Annotation whose body you edited, under the
-number it already has. `C-u W` copies every Annotation. With nothing to
-copy, `W` says so and leaves the kill ring and the Sidecar alone. The
-header counts the Annotations not yet handed over.
+number it already has. `C-u W` copies every Annotation not settled: a
+settled Annotation is never copied, with or without the prefix. With
+nothing to copy, `W` says so and leaves the kill ring and the Sidecar
+alone. The header counts the Annotations not yet handed over.
 
 `W` writes the Sidecar, so the write guard holds: when an agent changed
 the file since revu read it, `W` refuses, and your last kill stays where it
@@ -357,7 +367,9 @@ New module. Nothing imports it yet.
 
 The format is poorer than the Sidecar: paths and lines are written as they
 are today, an Annotation on the Review as a whole has no place in it and is
-left out with a message saying so, and Reviewed marks never appear.
+left out with a message saying so, and Reviewed marks never appear. A
+settled Annotation is left out too, without a message: you settled it
+because it needs nothing more.
 
 ## Reviewing from magit
 

@@ -272,7 +272,8 @@ content, from FILES, the parsed Source the buffer draws."
 ;;;###autoload
 (defun revu-hand-off (&optional all)
   "Copy the Annotations not yet handed over, for an agent\\='s chat.
-With ALL, interactively a prefix argument, copy every Annotation.  Each
+With ALL, interactively a prefix argument, copy every Annotation not
+settled.  A settled one is never copied, with or without ALL.  Each
 one copied is given a number at its first copy and marked as sent, in
 the Sidecar, before the text goes on the kill ring.  Return the text
 copied, or nil when there is nothing to copy: then nothing is written
@@ -282,16 +283,25 @@ Sidecar changed on disk; then too nothing is written or copied."
   (let* ((review (revu-review))
          (chosen (seq-filter
                   (lambda (placement)
-                    (or all (not (revu-annotation-sent
-                                  (revu-chat--annotation placement)))))
+                    (let ((annotation (revu-chat--annotation placement)))
+                      (and (not (revu-annotation-settled annotation))
+                           (or all (not (revu-annotation-sent annotation))))))
                   (revu-chat--sort
                    (revu-annotate-placements review default-directory)))))
     (if (null chosen)
         (progn
-          (if (seq-empty-p (revu-review-annotations review))
-              (message "Nothing to hand off: the Review has no Annotations")
+          (cond
+           ((seq-empty-p (revu-review-annotations review))
+            (message "Nothing to hand off: the Review has no Annotations"))
+           ((seq-every-p #'revu-annotation-settled
+                         (revu-review-annotations review))
+            (message "Nothing to hand off: every Annotation is settled"))
+           ((seq-some #'revu-annotation-settled (revu-review-annotations review))
+            (message "Nothing to hand off: every Annotation not settled has \
+been handed over (a prefix argument copies those again)"))
+           (t
             (message "Nothing to hand off: every Annotation has been handed over \
-\(a prefix argument copies them all)"))
+\(a prefix argument copies them all)")))
           nil)
       (let* ((handed (revu-review-hand-off
                       review

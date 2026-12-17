@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `S` settles the Annotation at point, and `S` again unsettles it. A
+  settled Annotation is drawn folded and dimmed, and `TAB` still opens
+  it. It is left out of every copy and Export: `W` with or without a
+  prefix argument, `E` and the revdiff copy. The header counts settled
+  Annotations, and does not count them as not handed over. Only the
+  reviewer settles, and a Reply does not. The Sidecar gains the optional
+  `settled` on an Annotation, and the contract an agent is handed tells
+  it not to set or clear it; the schema stays at 1. It is `S` in evil's
+  normal and motion states too, and in the palette.
 - `W` copies the Annotations not yet handed over for an agent's chat:
   the Source and the commit read, then each Annotation numbered, with
   its Kind and the lines it is about quoted, Annotations on the Review as

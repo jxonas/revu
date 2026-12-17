@@ -122,7 +122,15 @@ read."
   "Face of the Reply an agent wrote under an Annotation.
 A Reply has a face of its own because its presence is the answered
 signal (ADR-0007): the reviewer tells an answered Annotation from an
-unanswered one by reading the buffer."
+unanswered one by reading the buffer.  A settled Annotation\\='s Reply is
+folded away with it and drawn in `revu-settled'."
+  :group 'revu)
+
+(defface revu-settled
+  '((t :inherit shadow))
+  "Face of an Annotation the reviewer has settled, heading and body alike.
+Recessive for the reason a Reviewed mark is: a settled Annotation needs
+nothing more, so what is left to deal with should stand out against it."
   :group 'revu)
 
 (defface revu-reviewed
@@ -348,29 +356,45 @@ The heading names the Kind the reviewer chose, the number the Annotation
 was handed over under, if it was, and the state derived for the Anchor,
 and the body under it is the section\\='s content, so `TAB' folds it away
 like any other section.  An agent\\='s Reply follows the body it
-answers, in a face of its own."
+answers, in a face of its own.
+
+A settled Annotation says so in its heading and is drawn folded, all of
+it in `revu-settled', so what is left to deal with stands out.  The
+fold is the default only: a reviewer who opens it to read it keeps it
+open, as with any fold of their own."
   (let* ((annotation (revu-render-placement-annotation placement))
          (state (revu-render-placement-state placement))
-         (reply (revu-annotation-reply annotation)))
+         (reply (revu-annotation-reply annotation))
+         (settled (revu-annotation-settled annotation))
+         (face-for (lambda (own) (if settled 'revu-settled own))))
     (magit-insert-section (revu-annotation-section
-                           (revu-annotation-id annotation))
+                           (revu-annotation-id annotation)
+                           (and settled t))
       (magit-insert-heading
         (concat revu-render--annotation-indent
                 (propertize (revu-annotation-kind annotation)
-                            'font-lock-face 'revu-annotation-heading)
+                            'font-lock-face
+                            (funcall face-for 'revu-annotation-heading))
                 (when-let* ((number (revu-annotation-number annotation)))
                   (propertize (format " #%d" number)
-                              'font-lock-face 'revu-annotation-heading))
+                              'font-lock-face
+                              (funcall face-for 'revu-annotation-heading)))
+                (when settled
+                  (propertize " settled" 'font-lock-face 'revu-settled))
                 (when state
                   (propertize (format " [%s]" state)
-                              'font-lock-face (revu-render--state-face state)))))
+                              'font-lock-face
+                              (funcall face-for
+                                       (revu-render--state-face state))))))
       (dolist (line (split-string (revu-annotation-body annotation) "\n"))
         (insert revu-render--annotation-indent "  "
-                (propertize line 'font-lock-face 'revu-annotation-body)
+                (propertize line 'font-lock-face
+                            (funcall face-for 'revu-annotation-body))
                 "\n"))
       (dolist (line (and reply (split-string reply "\n")))
         (insert revu-render--annotation-indent "  "
-                (propertize line 'font-lock-face 'revu-reply)
+                (propertize line 'font-lock-face
+                            (funcall face-for 'revu-reply))
                 "\n")))))
 
 (defun revu-render--lines (hunk file width placements)
@@ -447,8 +471,9 @@ that spans every path.
 
 KINDS is how many Annotations of each Kind the Review holds, as an alist
 in Kind order; ANSWERED how many of them carry a Reply, UNSENT how many
-have not been handed over since they were made or last edited, and
-ORPHANED how many Anchors were not found again.
+of those not settled have not been handed over since they were made or
+last edited, SETTLED how many the reviewer has settled, and ORPHANED how
+many Anchors were not found again.
 
 REVIEWED is (READ TOTAL STALE) over the hunks of the counted files, the
 Source\\='s files less the Ignored paths the buffer hides.  For a plain
@@ -469,8 +494,8 @@ add and remove.  Nil while it hides none.
 Everything here is decided before the render is called: this file draws a
 header and derives none of it, exactly as it draws a Reviewed glyph
 `revu-reviewed.el' decided."
-  name scratch source narrowing moved size kinds answered unsent orphaned
-  reviewed ignored)
+  name scratch source narrowing moved size kinds answered unsent settled
+  orphaned reviewed ignored)
 
 (defconst revu-render--header-label-width 10
   "Columns a header label is padded to, colon included.
@@ -539,11 +564,13 @@ because a Review with nothing answered should not have to say so."
                                " \N{MIDDLE DOT} "))
          (answered (revu-header-answered header))
          (unsent (or (revu-header-unsent header) 0))
+         (settled (or (revu-header-settled header) 0))
          (orphaned (revu-header-orphaned header)))
     (concat (number-to-string total)
             (unless (string-empty-p breakdown) (format " (%s)" breakdown))
             (when (> answered 0) (format ", %d answered" answered))
             (when (> unsent 0) (format ", %d not handed over" unsent))
+            (when (> settled 0) (format ", %d settled" settled))
             (when (> orphaned 0)
               (concat ", " (propertize (format "%d orphaned" orphaned)
                                        'font-lock-face 'warning))))))
@@ -805,8 +832,9 @@ section looks has to forget the memo first."
 
 (defun revu-render-forget-visibility-tree (section)
   "Forget the memoised visibility of SECTION and of the sections under it.
-An Annotation, and anything under one, is left alone: its fold is the
-reviewer's own and no state of the Review decides it."
+An Annotation, and anything under one, is left alone: a Reviewed mark
+does not decide its fold.  Settling does, and `revu-annotate-settle'
+forgets that Annotation\\='s memo itself."
   (when (or (object-of-class-p section 'revu-file-section)
             (object-of-class-p section 'revu-hunk-section))
     (revu-render-forget-visibility section)

@@ -30,12 +30,13 @@
 ;;
 ;; A Review is `{schema, name, source, created, updated, annotations}'
 ;; and an Annotation is `{id, kind, target, anchor, body, created,
-;; updated}' with an optional `reply', and, once handed over, a
-;; `number' and a `sent' mark.  A Review handed off records when, in
-;; `handed_off', and the number to give next, in `next_number'.  The
-;; Annotation `id' is a ULID and is the identity: two Annotations may
-;; share a Target.  A Target is a tagged object -- `review', `file',
-;; `line' or `range' -- tagged the way a Source is, by its `kind' key.
+;; updated}' with an optional `reply', a `number' and a `sent' mark
+;; once handed over, and a `settled' mark once settled.  A Review handed
+;; off records when, in `handed_off', and the number to give next, in
+;; `next_number'.  The Annotation `id' is a ULID and is the identity: two
+;; Annotations may share a Target.  A Target is a tagged object --
+;; `review', `file', `line' or `range' -- tagged the way a Source is, by
+;; its `kind' key.
 
 ;;; Code:
 
@@ -424,7 +425,8 @@ the same Target is a different Annotation, not a replacement."
 
 (defun revu-annotation-reply (annotation)
   "Return the agent's Reply to ANNOTATION, or nil when it is unanswered.
-The presence of a Reply is the answered signal; there is no flag."
+The presence of a Reply is the answered signal; there is no answered
+flag, and a Reply does not settle the Annotation."
   (alist-get 'reply annotation))
 
 (defun revu-annotation-created (annotation)
@@ -452,6 +454,21 @@ understand -- are kept."
 An Annotation never handed over has no mark, and neither has one whose
 body was edited since: the correction has not reached the agent."
   (alist-get 'sent annotation))
+
+(defun revu-annotation-settled (annotation)
+  "Return when the reviewer settled ANNOTATION, or nil while it is not.
+Settled is the reviewer\\='s assertion that the Annotation needs nothing
+more (ADR-0007\\='s amendment); a Reply does not settle."
+  (alist-get 'settled annotation))
+
+(defun revu-annotation-set-settled (annotation settled &optional time)
+  "Return ANNOTATION settled at TIME when SETTLED is non-nil, else unsettled.
+TIME defaults to now.  Its body, its number and its sent mark stand, and
+so does its updated stamp: settling says nothing new about the code, so
+an Annotation unsettled is as handed over as it was before."
+  (if settled
+      (revu--put annotation 'settled (revu-timestamp time))
+    (assq-delete-all 'settled (copy-alist annotation))))
 
 (defun revu-annotation-set-body (annotation body &optional time)
   "Return ANNOTATION carrying BODY, stamped as updated at TIME.
@@ -726,6 +743,10 @@ Review."
   (let ((sent (assq 'sent annotation)))
     (revu--check (or (null sent) (stringp (cdr sent)))
                  "annotations[%d] (%s) has a sent mark that is not a timestamp"
+                 index (revu-annotation-id annotation)))
+  (let ((settled (assq 'settled annotation)))
+    (revu--check (or (null settled) (stringp (cdr settled)))
+                 "annotations[%d] (%s) has a settled mark that is not a timestamp"
                  index (revu-annotation-id annotation)))
   (let* ((id (revu-annotation-id annotation))
          (target (revu-annotation-target annotation)))

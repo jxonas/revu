@@ -34,3 +34,22 @@ ring (ADR-0006) is the path and its contract, not just the path: a terse instruc
 ("answer questions by setting `reply`; append new annotations with fresh
 ULIDs; don't delete or reorder; keep valid JSON"). A separate schema spec file
 is post-v0 maintenance we skip.
+
+## Amendment: the reviewer settles an Annotation; a Reply does not
+
+A Reply was the answered signal because the answer came back through the
+Sidecar. An agent answering in a chat never writes one, so nothing told the
+Review that an Annotation was dealt with, and Annotations piled up. So an
+Annotation may now carry when it was **settled**: the reviewer's persisted
+assertion that it needs nothing more. `S` sets it, and `S` again clears it. A
+settled Annotation is drawn folded and dimmed, is counted in the header, and
+is left out of every Export (ADR-0006's amendment). An Annotation settled
+before it was ever copied is never copied, and unsettling it leaves its sent
+mark as it was.
+
+Settling belongs to the reviewer alone. revu never settles anything itself,
+and a Reply still means answered and does not settle: an answer is not a
+verdict on it. The field is optional, checked for type and written under the
+write guard like any other mutation, and the schema stays at 1. The "no
+`resolved` flag" above is reversed only that far: there is still no threading
+and no re-open workflow.

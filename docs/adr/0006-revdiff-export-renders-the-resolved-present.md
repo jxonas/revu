@@ -95,3 +95,11 @@ kill in place.
 
 Every new field is optional and checked for type like any other. The schema
 stays at 1.
+
+## Amendment: settled Annotations are left out of every Export
+
+An agent handed a settled Annotation (ADR-0007's amendment) would act on it
+again. So every Export leaves settled Annotations out: the chat Export with or
+without a prefix argument, the revdiff file and the revdiff copy. A Review
+whose every Annotation is settled exports as nothing, which revdiff's plugins
+already read as a review that is complete.

@@ -32,9 +32,11 @@
 ;; silently replaced on the way back in.  An Annotation on the Review as
 ;; a whole has no revdiff record at all and is dropped, with the count
 ;; said out loud rather than smuggled in under a path that does not
-;; exist.  And what is written is today's: the path each file now has and
-;; the line each Anchor was re-located to, because the agent reading the
-;; Export acts on the files as they are.
+;; exist.  A settled Annotation is left out altogether, and quietly: the
+;; reviewer settled it because it needs nothing more.  And what is
+;; written is today's: the path each file now has and the line each
+;; Anchor was re-located to, because the agent reading the Export acts
+;; on the files as they are.
 ;;
 ;; What the reviewer keeps for themselves stays here: Reviewed marks say
 ;; what the reviewer has read and mean nothing to an agent, so the Export
@@ -66,8 +68,9 @@
 (defconst revu-export-agent-contract
   "Answer a question by setting that Annotation's reply string.  Append \
 your own Annotations with fresh ULIDs.  Delete nothing and reorder \
-nothing.  Keep the JSON valid, and preserve every field you do not \
-understand."
+nothing.  An Annotation with settled needs nothing more: leave it \
+alone, and do not set or clear settled.  Keep the JSON valid, and \
+preserve every field you do not understand."
   "What an agent handed a Review has to be told before it writes to it.
 A broken Sidecar comes of an agent that was never told the rules, so the
 path and its contract go together rather than the path alone (ADR-0007).")
@@ -249,8 +252,14 @@ revdiff carries nothing that is not about a file"
 (defun revu-export--rendering ()
   "Return the revdiff markdown of this Review and the note it comes with.
 That is (TEXT . NOTE): the rendering both sinks write, and what to say
-about the Annotations no rendering could carry, or nil."
-  (let ((placements (revu-annotate-placements (revu-review) default-directory)))
+about the Annotations no rendering could carry, or nil.  A settled
+Annotation is left out of both, and quietly: an agent handed it would act
+on it again (ADR-0006\\='s amendment)."
+  (let ((placements (seq-remove
+                     (lambda (placement)
+                       (revu-annotation-settled
+                        (revu-render-placement-annotation placement)))
+                     (revu-annotate-placements (revu-review) default-directory))))
     (cons (revu-export-text placements)
           (revu-export--dropped-note (revu-export-dropped placements)))))
 

@@ -48,6 +48,11 @@ An agent's answer attached to an Annotation. Its presence marks the
 Annotation as answered.
 _Avoid_: Response, resolution, comment
 
+**Settled**:
+The reviewer's persisted assertion that an Annotation needs nothing more. A
+Reply does not settle.
+_Avoid_: Resolved, done, closed
+
 **Reviewed mark**:
 The persisted assertion that the reviewer has read a region, recorded as a
 content digest taken when marking, with the base-file lines the region

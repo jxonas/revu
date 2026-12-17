@@ -509,6 +509,32 @@ the same thing better, not saying it about somewhere else."
       (revu-review) (revu-annotation-set-body annotation body)))))
 
 ;;;###autoload
+(defun revu-annotate-settle ()
+  "Settle the Annotation point is in, or unsettle it when it is settled.
+Settled is the reviewer\\='s assertion that the Annotation needs nothing
+more (ADR-0007\\='s amendment): it is drawn folded and dimmed, and left
+out of every Export (ADR-0006\\='s amendment).  Nothing else changes, so
+an Annotation settled before it was ever handed over is not handed over
+while it stays settled, and one unsettled is as handed over as it was.
+Only the reviewer settles: revu never does it by itself, and a Reply
+does not."
+  (interactive)
+  (let* ((section (revu-annotate--section 'revu-annotation-section
+                                          "an Annotation"))
+         (annotation (revu-annotate--annotation-at-point))
+         (settled (not (revu-annotation-settled annotation))))
+    (revu-sidecar-write revu--sidecar
+                        (revu-review-replace-annotation
+                         (revu-review)
+                         (revu-annotation-set-settled annotation settled)))
+    ;; Whether the Annotation is folded is now the Review's to decide, so
+    ;; the fold magit-section remembers for it goes; one the reviewer
+    ;; opens afterwards is remembered again like any other.
+    (revu-render-forget-visibility section)
+    (revu-render)
+    (message (if settled "Settled" "Unsettled"))))
+
+;;;###autoload
 (defun revu-annotate-delete ()
   "Delete the Annotation point is in from the Review."
   (interactive)

@@ -1,36 +1,37 @@
 ---
 id: dcr-01ma28rkvdbs
 title: Settle an Annotation with S
-status: open
+status: closed
 type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:37.608771878Z'
-updated: '2026-12-17T17:43:17.870930538Z'
+updated: '2026-12-17T17:52:06.205139624Z'
+closed: '2026-12-17T17:52:06.205139624Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: S on an Annotation folds and dims it, S again restores it, and both survive a reload
-  done: false
+  done: true
 - title: Settled Annotations are in neither W, with or without a prefix argument, nor E, nor the revdiff copy
-  done: false
+  done: true
 - title: The header counts settled Annotations, and does not count them as waiting to be handed over
-  done: false
+  done: true
 - title: S away from an Annotation says so and changes nothing
-  done: false
+  done: true
 - title: A settled Annotation can be unfolded and read
-  done: false
+  done: true
 - title: With the Sidecar changed on disk, S refuses under the write guard
-  done: false
+  done: true
 - title: S is in both maps and the palette
-  done: false
+  done: true
 - title: GLOSSARY gains Settled, ADR-0006, ADR-0007 and ADR-0010 are amended, and README and CHANGELOG describe it
-  done: false
+  done: true
 - title: eldev test -B, eldev lint and eldev compile are clean
-  done: false
+  done: true
 - title: A Sidecar whose settled is not a string is refused whole
-  done: false
+  done: true
 - title: The contract an agent is handed says a settled Annotation needs nothing more, and not to set or clear settled
-  done: false
+  done: true
 deps:
 - dcr-01ma28rjwcfb
 tags:
@@ -209,3 +210,8 @@ Trial (2026-12-17, scratch worktree detached at 761f9b2, removed after):
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
 
+## Notes
+
+**2026-12-17T17:52:06.205139624Z**
+
+S settles the Annotation at point and S again unsettles it: folded and dimmed, left out of W, C-u W, E and the revdiff copy, counted in the header; settled type-checked on load; contract, GLOSSARY, ADR-0006/0007/0010, README and CHANGELOG updated.

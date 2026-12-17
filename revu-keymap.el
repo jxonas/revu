@@ -25,10 +25,11 @@
 ;; magit-section and `special-mode' already give a read-only tree buffer:
 ;; `TAB' and `S-TAB' fold, `n' and `p' walk sections, `M-n' and `M-p'
 ;; walk siblings, `^' goes up, `1'-`4' show levels, `q' buries the
-;; buffer.  revu adds `a' to annotate, `e' to edit, `k' to delete, `r' to
-;; toggle a Reviewed mark, `E' to Export, `W' to copy for an agent's
-;; chat (the Hand-off), `g' to reload, `u' to move a range to its new
-;; tip, `RET' to visit what point is on, and `?' for the palette.
+;; buffer.  revu adds `a' to annotate, `e' to edit, `k' to delete, `S' to
+;; settle or unsettle, `r' to toggle a Reviewed mark, `E' to Export,
+;; `W' to copy for an agent's chat (the Hand-off), `g' to reload, `u'
+;; to move a range to its new tip, `RET' to visit what point is on,
+;; and `?' for the palette.
 ;;
 ;; `a' annotates whatever point is on and nothing wider: a selection is a
 ;; range, a Source line is a line, a file heading is that file, and the
@@ -179,6 +180,7 @@ are laid on top of it (ADR-0010)."
   "a" #'revu-annotate
   "e" #'revu-annotate-edit
   "k" #'revu-annotate-delete
+  "S" #'revu-annotate-settle
   "r" #'revu-reviewed-toggle
   "E" #'revu-export
   "W" #'revu-hand-off
@@ -197,10 +199,11 @@ motion evil users rely on, and moved where it is: `x' deletes rather than
 and `z' where evil-collection puts them for a magit-section buffer.  The
 Export keys keep `E' and `W' over evil\\='s WORD motions: a render
 nobody edits is not read a WORD at a time.  `u' moves a range to its new
-tip over evil\\='s undo, which a read-only render has nothing for.  `W' runs
-the Hand-off, and the revdiff copy, `revu-export-kill', is on no key: the
-palette has it on `w'.  No initial state is set: the buffer stays in
-normal state like any other.
+tip over evil\\='s undo, which a read-only render has nothing for, and
+`S' settles over evil\\='s line substitution, for the same reason.
+`W' runs the Hand-off, and the revdiff copy, `revu-export-kill', is on
+no key: the palette has it on `w'.  No initial state is set: the buffer
+stays in normal state like any other.
 
 `j', `k', `<down>' and `<up>' are the visual-line motions rather than
 evil's logical-line ones.  Going up onto a collapsed section, a logical
@@ -222,6 +225,7 @@ same for magit's own buffers, and only for those."
                     (kbd "a") #'revu-annotate
                     (kbd "e") #'revu-annotate-edit
                     (kbd "x") #'revu-annotate-delete
+                    (kbd "S") #'revu-annotate-settle
                     (kbd "r") #'revu-reviewed-toggle
                     (kbd "E") #'revu-export
                     (kbd "W") #'revu-hand-off
@@ -270,7 +274,8 @@ the reviewer already knows the key for is not a palette."
     ("f" "the file" revu-annotate-file)
     ("R" "the Review" revu-annotate-review)
     ("e" "edit" revu-annotate-edit)
-    ("k" "delete" revu-annotate-delete)]
+    ("k" "delete" revu-annotate-delete)
+    ("S" "settle or unsettle" revu-annotate-settle)]
    ["Reviewed"
     ("r" "toggle the mark" revu-reviewed-toggle)
     ("H" "hide what is reviewed" revu-reviewed-toggle-hide-reviewed)
