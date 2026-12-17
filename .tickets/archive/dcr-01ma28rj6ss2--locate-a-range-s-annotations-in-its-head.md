@@ -6,7 +6,7 @@ type: bug
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:35.928953898Z'
-updated: '2026-12-17T16:32:42.286528Z'
+updated: '2026-12-17T16:38:17.735292356Z'
 closed: '2026-12-17T16:32:42.286528Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
@@ -26,6 +26,8 @@ acceptance:
   done: true
 tags:
 - settled
+links:
+- dcr-01ma2dwswkgz
 ---
 
 ## Description

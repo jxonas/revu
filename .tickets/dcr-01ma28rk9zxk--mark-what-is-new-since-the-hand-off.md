@@ -6,7 +6,7 @@ type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:37.050311660Z'
-updated: '2026-12-17T16:10:46.173447852Z'
+updated: '2026-12-17T16:38:02.301375548Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: A line edited inside a hunk after W is marked new and its hunk says changed, while the other lines of that hunk are unmarked
@@ -85,5 +85,21 @@ Settled by the user in the revu /iris session (2026-12-17T16:09Z, "all as recomm
 
 - The saved-diff directory is `.revu/hand-offs/`.
 
-The whole spec is the parent epic, dcr-01ma28gnxmzg.
+Settled by the user in the revu /iris session (2026-12-17T16:37Z, "Aprove all five"), approving the glossary entries G1-G5 under "Glossary entries" on /home/jonasrodrigues/wikis/revu/mandates/2026-12-17-land-review-again-epic-report.md:
 
+- Append this sentence (G2) to the **Hand-off** entry in `GLOSSARY.md`, as its own line after "Each Annotation copied is marked as sent and keeps the number it was given." and before the `_Avoid_` line. The text is approved verbatim:
+
+    ~~~markdown
+    The Review keeps the diff as it was then.
+    ~~~
+
+- Add this entry (G2) to `GLOSSARY.md`'s `## Language` list, directly after the **Hand-off** entry, since it is defined by it. The text is approved verbatim, without the indent:
+
+    ~~~markdown
+    **New since the Hand-off**:
+    Said of a line, or of the hunk holding it, that the diff at the Hand-off did
+    not have. Derived, never persisted.
+    _Avoid_: Changed, fresh (an Anchor state)
+    ~~~
+
+The whole spec is the parent epic, dcr-01ma28gnxmzg.

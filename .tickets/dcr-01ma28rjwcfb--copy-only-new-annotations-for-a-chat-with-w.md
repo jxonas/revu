@@ -6,7 +6,7 @@ type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:36.615454850Z'
-updated: '2026-12-17T16:10:45.974105823Z'
+updated: '2026-12-17T16:38:01.855570088Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: W copies unsent Annotations in the shape above, with Kind, number and quoted lines, and includes Annotations on the whole Review
@@ -129,5 +129,15 @@ Settled by the user in the revu /iris session (2026-12-17T16:09Z, "all as recomm
 - Rename the older lowercase "hand-off"/"handoff" uses, which mean handing an agent the path plus its contract, to "the path and its contract": ADR-0006 line 45, ADR-0007 line 32, revu-export.el:73, 257-269 and 312, README.md:283 and CHANGELOG.md:62. "Hand-off" then means only the copy W makes.
 - JSON key names: the ADRs describe fields in prose only, and this slice picks the keys for the number, the sent mark, the time of the last Hand-off and the next number.
 
-The whole spec is the parent epic, dcr-01ma28gnxmzg.
+Settled by the user in the revu /iris session (2026-12-17T16:37Z, "Aprove all five"), approving the glossary entries G1-G5 under "Glossary entries" on /home/jonasrodrigues/wikis/revu/mandates/2026-12-17-land-review-again-epic-report.md:
 
+- Add this entry (G1) to `GLOSSARY.md`'s `## Language` list, after the **Export** entry, which is the last one: a Hand-off is the one Export that writes the Sidecar, so it reads best beside Export. The text is approved verbatim, without the indent:
+
+    ~~~markdown
+    **Hand-off**:
+    The moment the reviewer copies Annotations for an agent's chat with `W`.
+    Each Annotation copied is marked as sent and keeps the number it was given.
+    _Avoid_: Send, submit, handoff (the path and its contract)
+    ~~~
+
+The whole spec is the parent epic, dcr-01ma28gnxmzg.

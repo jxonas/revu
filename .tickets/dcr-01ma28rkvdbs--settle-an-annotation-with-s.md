@@ -6,7 +6,7 @@ type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:37.608771878Z'
-updated: '2026-12-17T16:10:46.373996320Z'
+updated: '2026-12-17T16:38:02.823146833Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: S on an Annotation folds and dims it, S again restores it, and both survive a reload
@@ -104,5 +104,15 @@ Settled by the user in the revu /iris session (2026-12-17T16:09Z, "all as recomm
 - The agent contract in revu-export.el says not to set the settled field.
 - JSON key names: the ADRs describe fields in prose only, and this slice picks the keys for the settled field.
 
-The whole spec is the parent epic, dcr-01ma28gnxmzg.
+Settled by the user in the revu /iris session (2026-12-17T16:37Z, "Aprove all five"), approving the glossary entries G1-G5 under "Glossary entries" on /home/jonasrodrigues/wikis/revu/mandates/2026-12-17-land-review-again-epic-report.md:
 
+- Add this entry (G3) to `GLOSSARY.md`'s `## Language` list, directly after the **Reply** entry, since it says how settling differs from a Reply. The text is approved verbatim, without the indent:
+
+    ~~~markdown
+    **Settled**:
+    The reviewer's persisted assertion that an Annotation needs nothing more. A
+    Reply does not settle.
+    _Avoid_: Resolved, done, closed
+    ~~~
+
+The whole spec is the parent epic, dcr-01ma28gnxmzg.

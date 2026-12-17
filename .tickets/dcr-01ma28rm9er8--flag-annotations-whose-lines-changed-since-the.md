@@ -6,7 +6,7 @@ type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:38.036060951Z'
-updated: '2026-12-17T15:08:38.036060951Z'
+updated: '2026-12-17T16:38:03.253998890Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: A handed-over Annotation whose line the agent edited is flagged as touched, and one whose line is the same is not, even when it moved
@@ -44,5 +44,16 @@ An Annotation that was handed over, is not settled, and whose lines have changed
 - It is derived and never persisted. It is shown beside the Anchor state, which keeps its meaning: an Annotation can be fresh by its context and still touched.
 - Annotations on a file or on the whole Review are never touched.
 - This ticket completes the spec, so it carries the test of the whole exchange.
+
+Settled by the user in the revu /iris session (2026-12-17T16:37Z, "Aprove all five"), approving the glossary entries G1-G5 under "Glossary entries" on /home/jonasrodrigues/wikis/revu/mandates/2026-12-17-land-review-again-epic-report.md:
+
+- Add this entry (G4) to `GLOSSARY.md`'s `## Language` list, directly after the **New since the Hand-off** entry, since a Touched Annotation is one whose lines are new since the Hand-off. The text is approved verbatim, without the indent:
+
+    ~~~markdown
+    **Touched**:
+    A handed-over, unsettled Annotation whose lines have changed since the
+    Hand-off. Derived, never persisted.
+    _Avoid_: Stale, outdated, moved (an Anchor state)
+    ~~~
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
