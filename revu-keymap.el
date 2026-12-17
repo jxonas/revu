@@ -98,22 +98,39 @@ the Source itself rather than at something they wrote about it."
                   (revu-annotate-placements (revu-review) default-directory))))))
 
 (defun revu-visit--file (path line)
-  "Show the file at PATH, relative to the project root, with point on LINE."
-  (let ((file (expand-file-name path default-directory)))
-    (if (not (file-regular-p file))
-        (message "There is no %s to visit any more" path)
-      (pop-to-buffer (find-file-noselect file))
+  "Show the file at PATH, relative to the project root, with point on LINE.
+PATH and LINE are as the Review\\='s Source has them today, and LINE nil
+stands for the whole file.  A range has them as its head does, so the
+line is first re-located in the file on disk, which can put point on
+another line, or in the file PATH was renamed to since the head
+\(ADR-0003\\='s range amendment).  When the file is gone, or the line is
+not in it, that is said and point stays put."
+  (let ((on-disk (revu-annotate-locate-on-disk
+                  default-directory (revu-review-source (revu-review))
+                  path line)))
+    (cond
+     (on-disk
+      (pop-to-buffer (find-file-noselect
+                      (expand-file-name (car on-disk) default-directory)))
       (goto-char (point-min))
-      (forward-line (1- (or line 1))))))
+      (forward-line (1- (cdr on-disk))))
+     ((not (revu-annotate-locate-on-disk
+            default-directory (revu-review-source (revu-review)) path nil))
+      (message "There is no %s to visit any more" path))
+     (t (message "That line of %s is not in the file on disk; staying put"
+                 path)))))
 
 (defun revu-visit--annotation (placement)
   "Visit the Target of the Annotation PLACEMENT stands for.
 The file visited is the one the Target's path resolves to today and the
 line is the one the Anchor was re-located to, so a rename and an edit
-above the Annotation both lead where the reviewer means (ADR-0010).
+above the Annotation both lead where the reviewer means (ADR-0010).  A
+range\\='s are then found again in the file on disk, as
+`revu-visit--file' does.
 There is no guessing: an Annotation on the Review itself, on a line the
 diff removed, or on an Anchor that was not found again says so and
-leaves point where it is."
+leaves point where it is, and so does a range Annotation whose line is
+not in the file on disk."
   (let* ((annotation (revu-render-placement-annotation placement))
          (target (revu-annotation-target annotation))
          (path (revu-render-placement-path placement)))
@@ -132,9 +149,9 @@ to go"))
   "Visit what point is on, in the file it stands in today.
 On an Annotation that is its Target; on a line of the Source it is that
 line.  A line the diff removed is in no file to go to, and so is an
-Annotation whose Anchor was not found again: both say so and leave point
-where it is, because a Target revu cannot place is not one it will
-guess at."
+Annotation whose Anchor was not found again, or a range line the file on
+disk does not hold: each says so and leaves point where it is, because a
+Target revu cannot place is not one it will guess at."
   (interactive)
   (let ((placement (revu-visit--placement)))
     (if placement

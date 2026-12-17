@@ -51,3 +51,10 @@ allows, not a variant of this one.
 
 Per the amendment to ADR-0005, the file Export now writes to
 `.revu/exports/<review>.md` rather than beside the Sidecar.
+
+## Amendment: for a range, today is its head
+
+"Paths and line numbers are today's" meant the files on disk, for every
+Source. For a range, today is now its head (ADR-0003's amendment): the head is
+what the reviewer read, and with another branch checked out, the disk's line
+number sent the agent to the wrong line. Every other Source exports as before.

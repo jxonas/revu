@@ -35,3 +35,16 @@ together.
   are derived and available at export time (Export & sidecar commands ticket).
 - Rename following costs one extra git call on load, only when a path is
   missing from the worktree.
+
+## Amendment: a range resolves its paths between its base and its head
+
+The decision above asks about `<base>..worktree` for every git Source, and for
+a range it did so on purpose: the question was what became of a path by now.
+But a range's head is the content the reviewer read and annotated, and the
+disk may hold another branch, where a file the head holds can be missing.
+
+So a range resolves a path by comparing its base with its head. A path is
+missing when the head does not hold it, and `git diff -M --name-status <base>
+<head>` says whether it was renamed or deleted. A file the head holds and the
+disk does not keeps its Annotations. The worktree, staged and plain-file
+Sources still ask the disk, and a patch still asks nothing.

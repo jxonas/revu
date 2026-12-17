@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A range Review locates its Annotations in its head, not in the files
+  on disk. With another branch checked out, an Annotation was drawn as
+  moved and exported with the disk's line number, and one on a file the
+  disk lacked was orphaned. `RET` on a range re-locates the line in the
+  file on disk, following a rename, and stays put when it is not there.
 - While Ignored paths are hidden, `Reviewed` leaves them out, as
   `Files` and `Lines` do. The hunk total used to count the hunks on
   paths the ignore list says are not worth reading, so it could not

@@ -132,11 +132,55 @@ path is not read again for every Annotation on it."
         (setf (gethash key cache) (funcall read))
       cached)))
 
-(defun revu-annotate--content-of (cache root path)
-  "Return the current content of PATH under ROOT, remembering it in CACHE."
+(defun revu-annotate--current-content (root source path)
+  "Return PATH as it stands today for SOURCE under ROOT, or nil.
+For a range that is the blob at its recorded head, whatever is checked
+out: the head is what the reviewer read, and the disk may hold another
+branch (ADR-0003\\='s range amendment).  For every other Source it is the file
+on disk."
+  (if (equal (revu-source-kind source) "range")
+      (revu-annotate--head-content root source path)
+    (revu-annotate--file-content root path)))
+
+(defun revu-annotate--content-of (cache root source path)
+  "Return PATH as it stands today for SOURCE under ROOT, cached in CACHE."
   (revu-annotate--cached
    cache (cons 'current path)
-   (lambda () (and path (revu-annotate--file-content root path)))))
+   (lambda () (and path (revu-annotate--current-content root source path)))))
+
+(defun revu-annotate-locate-on-disk (root source path line)
+  "Return where LINE of PATH, as SOURCE has it today, is on disk under ROOT.
+That is a cons of the path and the line in the file on disk, or nil when
+the file or the line is not there.  LINE nil stands for the whole file,
+which is found at its first line.  Every Source but a range is located
+on disk already, so its PATH and LINE come back as they are when the
+file is there, and LINE is not checked.  A range is located in its head,
+so the line is re-located from the head blob into the file on disk with
+the Anchor search, following a rename made since the head (ADR-0003\\='s
+range amendment)."
+  (if (not (equal (revu-source-kind source) "range"))
+      (and (file-regular-p (expand-file-name path root))
+           (cons path (or line 1)))
+    (let* ((head (revu-source-head source))
+           (resolution (and head
+                            (cdar (revu-diff-resolve-paths
+                                   root (revu-source-worktree head)
+                                   (list path)))))
+           (disk-path (pcase resolution
+                        ('present path)
+                        (`(renamed . ,renamed) renamed)))
+           (disk-content (and disk-path
+                              (revu-annotate--file-content root disk-path))))
+      (cond
+       ((null disk-content) nil)
+       ((null line) (cons disk-path 1))
+       (t (let* ((head-content (revu-annotate--head-content root source path))
+                 (located (and head-content
+                               (revu-anchor-locate
+                                disk-content
+                                (revu-anchor-create head-content line)
+                                line))))
+            (and (car located) (cons disk-path (car located)))))))))
 
 (defun revu-annotate--base-content-of (cache root source path)
   "Return the base blob of PATH for SOURCE under ROOT, remembering it in CACHE."
@@ -170,7 +214,7 @@ END the last line of a range, which only a range has; STATE is `fresh',
          (removed (equal origin "removed"))
          (content (if removed
                       (revu-annotate--base-content-of cache root source recorded)
-                    (revu-annotate--content-of cache root path))))
+                    (revu-annotate--content-of cache root source path))))
     (pcase (revu-target-kind target)
       ((or "review" "file")
        (list nil nil (if (eq resolution 'deleted) 'orphaned 'fresh)))
@@ -184,7 +228,7 @@ END the last line of a range, which only a range has; STATE is `fresh',
        (let ((located
               (if removed
                   (revu-anchor-locate-removed
-                   content (revu-annotate--content-of cache root path) anchor
+                   content (revu-annotate--content-of cache root source path) anchor
                    (revu-target-line-number target))
                 (if content
                     (revu-anchor-locate content anchor

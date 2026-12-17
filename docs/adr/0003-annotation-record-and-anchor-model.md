@@ -87,3 +87,22 @@ longer holds, a commit rewritten and pruned or absent from a shallow clone.
 There, and only there, the fresh-while-unchanged, orphaned-otherwise rule
 applies: the line is nowhere to search for, and searching the current file for
 its text would report a line the reviewer never annotated.
+
+## Amendment: a range is located in its head
+
+A range's Anchor is taken in its head, `git show <head>:<path>`, but it was
+located in the file on disk, as every git Source's was. The two are the same
+file only while the head is checked out. With another branch on disk, an
+Annotation made on line 40 was drawn as `moved` and exported as line 43.
+
+So for a range Source the current content of a path is its blob at the
+recorded head, and the disk takes no part. A removed line still re-locates in
+the base blob. Every other Source is located as before. Every consumer of a
+Placement gets this without asking for it: the render, the header's figures
+and the Export.
+
+Visiting is the one consumer that wants the disk, because it opens the file
+there. `RET` takes the line as the head has it and re-locates it in the file
+on disk with the same Anchor search, following a rename. When the search finds
+nothing it says so and stays put, rather than land on the head's line number
+in a file that does not hold that line.

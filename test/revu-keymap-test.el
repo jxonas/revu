@@ -440,5 +440,96 @@ sees and nothing else (ADR-0011)."
             (should (equal (line-number-at-pos) 7))))
       (revu-keymap-test--kill-file-buffers root))))
 
+;;;; Visiting from a range
+
+(defun revu-keymap-test--shift-alpha-on-disk (root path)
+  "Write feature\\='s alpha.txt to PATH under ROOT with two lines above it."
+  (revu-fixture-write-file
+   root path
+   (concat "a new first line\na new second line\n"
+           (revu-diff-show-file root "feature" "alpha.txt"))))
+
+(ert-deftest revu-visit-re-locates-a-range-line-on-disk ()
+  "`RET' on a range's line lands on that line in the file on disk.
+The head has it on line 3; the disk, with two lines put in above, on 5."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
+          (revu-keymap-test--shift-alpha-on-disk root "alpha.txt")
+          (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
+          (revu-keymap-test--press "RET")
+          (should (equal (file-truename (buffer-file-name))
+                         (file-truename (expand-file-name "alpha.txt" root))))
+          (should (equal (line-number-at-pos) 5)))
+      (revu-keymap-test--kill-file-buffers root))))
+
+(ert-deftest revu-visit-re-locates-a-range-annotation-on-disk ()
+  "`RET' on a range's Annotation lands on its line in the file on disk."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
+          (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
+          (revu-annotate-line "note" "Follow me")
+          (revu-keymap-test--shift-alpha-on-disk root "alpha.txt")
+          (revu-fixture-goto-line-matching "Follow me")
+          (revu-keymap-test--press "RET")
+          (should (equal (file-truename (buffer-file-name))
+                         (file-truename (expand-file-name "alpha.txt" root))))
+          (should (equal (line-number-at-pos) 5)))
+      (revu-keymap-test--kill-file-buffers root))))
+
+(ert-deftest revu-visit-follows-a-range-file-renamed-on-disk ()
+  "`RET' on a range's line follows a rename made on disk since the head."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
+          (revu-fixture-git-output root "mv" "alpha.txt" "alpha-moved.txt")
+          (revu-keymap-test--shift-alpha-on-disk root "alpha-moved.txt")
+          (revu-fixture-git-output root "add" "alpha-moved.txt")
+          (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
+          (revu-keymap-test--press "RET")
+          (should (equal (file-truename (buffer-file-name))
+                         (file-truename
+                          (expand-file-name "alpha-moved.txt" root))))
+          (should (equal (line-number-at-pos) 5)))
+      (revu-keymap-test--kill-file-buffers root))))
+
+(ert-deftest revu-visit-stays-put-on-a-range-line-the-disk-lacks ()
+  "`RET' on a range's line the file on disk does not hold says so.
+Landing on the head's line number would put point on another line."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
+          (revu-fixture-write-file root "alpha.txt"
+                                   "nothing\nof\nthe\nold\nfile\nis\nleft\n")
+          (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
+          (let ((buffer (current-buffer))
+                (start (point))
+                (said (ert-with-message-capture said
+                        (revu-keymap-test--press "RET")
+                        said)))
+            (should (string-match-p "not in the file on disk; staying put"
+                                    said))
+            (should (eq (current-buffer) buffer))
+            (should (equal (point) start))))
+      (revu-keymap-test--kill-file-buffers root))))
+
+(ert-deftest revu-visit-opens-a-range-file-annotation-at-its-first-line ()
+  "`RET' on a range's whole-file Annotation opens the file on disk.
+A whole-file Target has no line to re-locate, so the file opens at its
+first line even when that line is not the head's."
+  (revu-fixture-in-repo root
+    (unwind-protect
+        (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
+          (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
+          (revu-annotate-file "note" "The whole file")
+          (revu-keymap-test--shift-alpha-on-disk root "alpha.txt")
+          (revu-fixture-goto-line-matching "The whole file")
+          (revu-keymap-test--press "RET")
+          (should (equal (file-truename (buffer-file-name))
+                         (file-truename (expand-file-name "alpha.txt" root))))
+          (should (equal (line-number-at-pos) 1)))
+      (revu-keymap-test--kill-file-buffers root))))
+
 (provide 'revu-keymap-test)
 ;;; revu-keymap-test.el ends here

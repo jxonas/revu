@@ -366,14 +366,15 @@ names, and names are all the matching reads."
 
 (defun revu-diff--name-status-arguments (source)
   "Return the `git diff' arguments naming what SOURCE was taken over.
-ADR-0004 writes this as `<base>..worktree' for every git Source, and it
-means the worktree literally: the question is what became of the path by
-now, not what the Source's own two ends said about it.  A range whose
-head is long past still has its files renamed under it, and asking
-`base..head' would call those files deleted."
+ADR-0004 writes this as `<base>..worktree' for the worktree and staged
+Sources: the question is what became of the path by now.  A range asks
+`<base>..<head>' instead, because its head is what the reviewer read and
+the disk may hold another branch (ADR-0004\\='s amendment)."
   (let ((base (revu-source-base source)))
-    (and base (member (revu-source-kind source) '("worktree" "staged" "range"))
-         (list base))))
+    (pcase (revu-source-kind source)
+      ((or "worktree" "staged") (and base (list base)))
+      ("range" (let ((head (revu-source-head source)))
+                 (and base head (list base head)))))))
 
 (defun revu-diff--renames (root source)
   "Return what became of the paths SOURCE spans in ROOT, as an alist.
@@ -393,6 +394,23 @@ a load costs one git invocation however many Annotations went missing."
             ("D" (push (cons (nth 1 fields) 'deleted) renames))))))
     renames))
 
+(defun revu-diff--missing-paths (root source paths)
+  "Return those of PATHS that SOURCE does not hold today under ROOT.
+A range holds what its recorded head holds, whatever is checked out; every
+other Source holds what is on disk."
+  (if (equal (revu-source-kind source) "range")
+      (let* ((head (revu-source-head source))
+             (result (and head paths
+                          (revu-diff--call
+                           root (append (list "ls-tree" "-r" "-z" "--name-only"
+                                              head "--")
+                                        paths))))
+             (held (and (eq (car result) 0)
+                        (split-string (cdr result) "\0" t))))
+        (seq-remove (lambda (path) (member path held)) paths))
+    (seq-remove (lambda (path) (file-exists-p (expand-file-name path root)))
+                paths)))
+
 (defun revu-diff-resolve-paths (root source paths)
   "Return where each of PATHS is now under ROOT, given SOURCE, as an alist.
 A resolution is `present', `deleted', or a cons of `renamed' and the
@@ -405,13 +423,14 @@ whether or not it happens to sit inside a repository (ADR-0004).
 A patch is asked nothing at all: it is immutable and was not necessarily
 taken here, so its every path is present.  A diff from another machine
 names files this repository has never held, and reading those as deleted
-would orphan the Annotations on a Source that cannot change."
+would orphan the Annotations on a Source that cannot change.
+
+A range is resolved between its base and its head, not against the
+disk, so a file the head holds keeps its Annotations whatever branch is
+checked out (ADR-0004\\='s amendment)."
   (if (equal (revu-source-kind source) "patch")
       (mapcar (lambda (path) (cons path 'present)) paths)
-    (let* ((missing (seq-remove
-                     (lambda (path)
-                       (file-exists-p (expand-file-name path root)))
-                     paths))
+    (let* ((missing (revu-diff--missing-paths root source paths))
            (renames (when (and missing
                                (not (equal (revu-source-kind source) "file")))
                       (revu-diff--renames root source))))

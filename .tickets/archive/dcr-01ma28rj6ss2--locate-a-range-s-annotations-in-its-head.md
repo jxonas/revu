@@ -1,28 +1,29 @@
 ---
 id: dcr-01ma28rj6ss2
 title: Locate a range's Annotations in its head
-status: open
+status: closed
 type: bug
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:35.928953898Z'
-updated: '2026-12-17T16:17:59.887265983Z'
+updated: '2026-12-17T16:32:42.286528Z'
+closed: '2026-12-17T16:32:42.286528Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: With another branch checked out and lines shifted above the Target, a range Annotation is drawn on its line as fresh and exported with the head's line number
-  done: false
+  done: true
 - title: An Annotation on a file that is in the range's head but not on disk is not orphaned
-  done: false
+  done: true
 - title: RET on a range's Source line, and on an Annotation, lands on that line in the file on disk when it has shifted there, and follows a rename
-  done: false
+  done: true
 - title: RET says so and stays put when the line is not in the file on disk
-  done: false
+  done: true
 - title: Placement and visiting in worktree, staged, patch and plain-file Reviews are unchanged, and their tests pass unedited
-  done: false
+  done: true
 - title: ADR-0003, ADR-0004 and ADR-0006 are amended and CHANGELOG records the fix
-  done: false
+  done: true
 - title: eldev test -B, eldev lint and eldev compile are clean
-  done: false
+  done: true
 tags:
 - settled
 ---
@@ -120,4 +121,8 @@ Settled by the user in the revu /iris session (2026-12-17T16:09Z, "all as recomm
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
 
+## Notes
 
+**2026-12-17T16:32:42.286528Z**
+
+A range Review now locates its Annotations in its recorded head: Placement content is the head blob, Path resolution compares base with head (git ls-tree + diff -M base head), and RET re-locates the head line in the file on disk with the Anchor search, following a rename and staying put when the line is gone. ADR-0003/0004/0006 amended, ADR-0010's RET bullet extended, CHANGELOG Fixed entry.

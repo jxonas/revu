@@ -493,5 +493,39 @@ what `revu-export' would have written -- and nothing is written."
         (should (equal (current-kill 0)
                        "## beta.txt:2 (+)\nAbout a line\n"))))))
 
+(ert-deftest revu-export-locates-a-range-in-its-head-not-on-disk ()
+  "A range's Annotation is fresh on its line and exports the head's number.
+Another branch is checked out and two lines were put in above the Target
+on disk; the head is what the reviewer read, so the disk takes no part."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
+      (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
+      (revu-annotate-line "note" "About three")
+      (revu-fixture-write-file
+       root "alpha.txt"
+       (concat "a new first line\na new second line\n"
+               (revu-diff-show-file root "feature" "alpha.txt")))
+      (revu-reload)
+      (let ((placement (car (revu-annotate-placements (revu-review) root))))
+        (should (eq (revu-render-placement-state placement) 'fresh))
+        (should (equal (revu-render-placement-line placement) 3)))
+      (revu-export))
+    (let ((text (revu-export-test--exported root "main..feature")))
+      (should (equal text "## alpha.txt:3 (+)\nAbout three\n"))
+      (revu-export-test--should-parse text))))
+
+(ert-deftest revu-export-keeps-a-range-file-the-disk-does-not-hold ()
+  "A file the range's head holds keeps its Annotations when the disk lacks it."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-range "main" "feature" "main..feature")
+      (revu-fixture-goto-line-matching "^\\+alpha three on feature$")
+      (revu-annotate-line "note" "Not orphaned")
+      (delete-file (expand-file-name "alpha.txt" root))
+      (revu-reload)
+      (let ((placement (car (revu-annotate-placements (revu-review) root))))
+        (should (eq (revu-render-placement-state placement) 'fresh))
+        (should (equal (revu-render-placement-path placement) "alpha.txt"))
+        (should (equal (revu-render-placement-line placement) 3))))))
+
 (provide 'revu-export-test)
 ;;; revu-export-test.el ends here

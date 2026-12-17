@@ -236,15 +236,12 @@ It is fresh until the file it left changes, and orphaned after that."
       (should (equal (revu-diff-resolve-paths root source '("alpha.txt"))
                      '(("alpha.txt" . present)))))))
 
-(ert-deftest revu-anchor-follows-a-rename-made-after-a-range-s-head ()
-  "Path resolution asks what became of a path by now, not by the head.
-ADR-0004 spells the question `base..worktree' for every git Source.  A
-file renamed after the head a range was taken at is still missing from
-the worktree, and calling it deleted would badge a whole file's
-Annotations wrong."
+(ert-deftest revu-anchor-resolves-a-range-in-its-head-not-on-disk ()
+  "A range resolves a path between its base and its head, not on disk.
+A file renamed on the checked-out branch after the head is still in the
+head, which is what the reviewer read (ADR-0004\\='s amendment)."
   (revu-fixture-with-repo root
-    ;; Both ends of the range are pinned to commits that predate the rename,
-    ;; so asking `base..head' could not see it and `base..worktree' must.
+    ;; Both ends of the range are pinned to commits that predate the rename.
     (let ((base (revu-fixture-git-output root "rev-parse" "main"))
           (head (revu-fixture-git-output root "rev-parse" "feature")))
       (revu-fixture-git-output root "checkout" "-q" "main")
@@ -252,7 +249,7 @@ Annotations wrong."
       (revu-fixture-git-output root "commit" "-m" "Rename alpha after the head")
       (let ((source (revu-source-range base head)))
         (should (equal (revu-diff-resolve-paths root source '("alpha.txt"))
-                       '(("alpha.txt" renamed . "alpha-moved.txt"))))))))
+                       '(("alpha.txt" . present))))))))
 
 (provide 'revu-anchor-test)
 ;;; revu-anchor-test.el ends here
