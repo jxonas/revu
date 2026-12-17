@@ -28,9 +28,9 @@ _Avoid_: Position, offset
 
 **Placement**:
 An Annotation resolved against the current Source at load time: the
-Annotation itself with its Anchor state and Path resolution. Derived on
-load, never persisted; what a renderer consumes and what the core hands
-back.
+Annotation itself with its Anchor state, its Path resolution and whether it
+is Touched. Derived on load, never persisted; what a renderer consumes and
+what the core hands back.
 _Avoid_: Resolved annotation, located annotation, hit
 
 **Origin**:
@@ -131,9 +131,11 @@ The Review keeps the diff as it was then.
 _Avoid_: Send, submit, handoff (the path and its contract)
 
 **New since the Hand-off**:
-Said of a line, or of the hunk holding it, that the diff at the Hand-off did
-not have. Derived, never persisted.
-_Avoid_: Changed, fresh (an Anchor state)
+Said of a line that the diff at the Hand-off did not have. A hunk is `new`
+when all its changed lines are, `changed` when some are or when it has lost
+lines it had then, and `gone` when nothing of it is left. Derived, never
+persisted.
+_Avoid_: fresh (an Anchor state)
 
 **Touched**:
 A handed-over, unsettled Annotation whose lines have changed since the

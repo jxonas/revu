@@ -32,7 +32,7 @@ value changes, `revu-reviewed` included, and the two identities stay honestly
 distinct: content decides what has been read, position decides what is folded.
 
 INDEX counts the hunks the file was **parsed** with, not the hunks a render
-kept. The view filters (annotated-only, hide-reviewed) drop hunks before they
+kept. The view filters (annotated-only, hide-reviewed, hide-ignored, changed-only) drop hunks before they
 are rendered; an index over what was rendered would renumber every hunk below
 a dropped one and hand its fold to a different hunk on the next filter toggle.
 

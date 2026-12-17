@@ -34,3 +34,11 @@ The selection is a gesture and nothing more. Nothing about it is persisted: mark
 - Magit's paint protocol for the highlight — bind the `painted` slot and implement `magit-section-paint`, the way magit's own diff buffers keep their colours. It is the one escape that covers every section shape, at the cost of a repaint method, a pair of highlight-variant faces and a repaint on every move of point between sections. It can be adopted later without changing anything outside the renderer, so it is not foreclosed.
 - `magit-section-highlight-current` set to nil — zero code, but it buys readability back by discarding the current-section affordance altogether, and reaches into the reviewer's own magit-section configuration to do it.
 - `diff-mode` + overlays: zero dependencies and a free substrate (fontification, hunk bounds, jump-to-source), but every review feature is an overlay hand-rolled onto a buffer with no addressable structure; the prototype was smaller (148 vs 216 lines) yet its reviewed-collapsing was the fragile part, and the gap would widen with every feature.
+
+## Amendment: a settled Annotation is folded by default
+
+Besides the Reviewed marks and magit-section's visibility cache, settling
+(ADR-0007's amendment) decides a fold: a settled Annotation is inserted
+hidden. The cache still outranks that default, so `S` forgets the one
+Annotation's remembered fold before it renders, and a settled Annotation
+the reviewer opens with `TAB` stays open.
