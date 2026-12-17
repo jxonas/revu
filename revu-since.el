@@ -38,12 +38,27 @@
 ;; partnered and some not, or one whose partners are in an old hunk
 ;; that lost lines, is changed; the rest are unchanged.  An old hunk
 ;; with no partner at all is gone: counted, and never drawn.
+;;
+;; The same comparison is a view filter, like annotated-only,
+;; hide-reviewed and hide-Ignored: `c' leaves out every hunk unchanged
+;; since the Hand-off, keeps one that holds an Annotation not yet
+;; settled, and composes with the other filters through the render's
+;; KEEP-P.
 
 ;;; Code:
 
 (require 'cl-lib)
 (require 'seq)
 (require 'revu-diff)
+(require 'revu-record)
+
+;; `revu.el', `revu-render.el' and `revu-ignore.el' all load this file,
+;; so requiring them here would be a loading cycle.
+(defvar revu--since)
+(declare-function revu-render "revu")
+(declare-function revu-review "revu")
+(declare-function revu-ignore-hidden-paths "revu-ignore" (source root))
+(declare-function revu-render-placement-annotation "revu-render" (placement))
 
 (cl-defstruct (revu-since (:constructor revu-since--create)
                           (:copier nil))
@@ -53,8 +68,10 @@ its number, as the render numbers it.  HUNKS holds the state of every
 hunk that is not unchanged, `new' or `changed', keyed by its path and
 its header.  COUNTS-BY-PATH holds, for each path, how many of its hunks
 are changed, new and gone, as a list of the three; a gone hunk counts
-under the path it had at the Hand-off."
-  lines hunks counts-by-path)
+under the path it had at the Hand-off.  FILES holds the path of every
+file with no hunks, such as a binary file or a pure rename, that the
+diff at the Hand-off does not have the same."
+  lines hunks counts-by-path files)
 
 (defun revu-since--count (since path state)
   "Count one more hunk of PATH in STATE on SINCE."
@@ -251,6 +268,21 @@ them."
               (setf (nth 1 tally) (1+ (nth 1 tally))))))))
     tallies))
 
+(defun revu-since--same-file-p (old file)
+  "Return non-nil when OLD, a parsed diff, has FILE the same.
+FILE has no hunks, so nothing in it can be aligned: OLD has it the same
+when one of its files has the same path, old path and status, and no
+hunks either."
+  (seq-find (lambda (candidate)
+              (and (null (revu-diff-file-hunks candidate))
+                   (equal (revu-diff-file-path candidate)
+                          (revu-diff-file-path file))
+                   (equal (revu-diff-file-old-path candidate)
+                          (revu-diff-file-old-path file))
+                   (equal (revu-diff-file-status candidate)
+                          (revu-diff-file-status file))))
+            old))
+
 (defun revu-since-compare (old new)
   "Return what the parsed diff NEW has that the parsed diff OLD did not.
 OLD is the diff saved at the Hand-off and NEW the one on screen, both
@@ -258,12 +290,16 @@ lists of `revu-diff-file'.  The result is a `revu-since'."
   (let ((since (revu-since--create
                 :lines (make-hash-table :test #'equal)
                 :hunks (make-hash-table :test #'equal)
-                :counts-by-path (make-hash-table :test #'equal)))
+                :counts-by-path (make-hash-table :test #'equal)
+                :files (make-hash-table :test #'equal)))
         (claimed (make-hash-table :test #'equal))
         (state (make-hash-table :test #'eq))
         (budget (list revu-since-table-limit))
         (compared nil))
     (dolist (file new)
+      (unless (or (revu-diff-file-hunks file)
+                  (revu-since--same-file-p old file))
+        (puthash (revu-diff-file-path file) t (revu-since-files since)))
       (push (cons file (revu-since--compare-file since old file claimed state
                                                  budget))
             compared))
@@ -308,6 +344,25 @@ PATH is the path of the file the line is drawn under."
 It is `new', `changed', or nil for a hunk that is unchanged."
   (and since (gethash value (revu-since-hunks since))))
 
+(defun revu-since-kept-p (since value)
+  "Return non-nil when the section whose value is VALUE is kept by SINCE.
+A hunk is kept when it is new or changed since the Hand-off.  A file is
+kept when one of its hunks is, or when it has no hunks and the diff at
+the Hand-off does not have it the same."
+  (if (consp value)
+      (revu-since-hunk-state since value)
+    (or (gethash value (revu-since-files since))
+        (when-let* ((counts (gethash value (revu-since-counts-by-path since))))
+          (> (+ (nth 0 counts) (nth 1 counts)) 0)))))
+
+(defun revu-since-unchanged-p (since &optional leaving-out)
+  "Return non-nil when SINCE has nothing changed since the Hand-off.
+No hunk is changed, new or gone, and no file without hunks differs.  The
+paths LEAVING-OUT names are not looked at."
+  (and (equal (revu-since-counts since leaving-out) '(0 0 0))
+       (not (cl-loop for path being the hash-keys of (revu-since-files since)
+                     thereis (not (member path leaving-out))))))
+
 (defun revu-since-counts (since &optional leaving-out)
   "Return (CHANGED NEW GONE), the hunks SINCE counts in each state.
 The hunks of the paths LEAVING-OUT names are not counted."
@@ -333,6 +388,54 @@ nothing, which is a diff all the same."
             (or (revu-diff-parse text)
                 (if (string-empty-p text) nil 'unreadable)))
         (file-error 'unreadable)))))
+
+;;;; Showing only what changed
+
+(defvar-local revu-since-changed-only nil
+  "Non-nil while the buffer shows only what changed since the Hand-off.")
+
+(defun revu-since-keep-p (since keep-p)
+  "Return KEEP-P, leaving out as well what SINCE has unchanged.
+A section stays when `revu-since-kept-p' keeps it or an unsettled
+Annotation is on it, and KEEP-P keeps it too.  KEEP-P is the predicate
+`revu-render-diff' reads, or nil for the whole Source.  It comes back
+as it was while the current buffer\\='s filter is off, or when SINCE
+is nil because there is no Hand-off to compare with."
+  (if (not (and revu-since-changed-only since))
+      keep-p
+    (lambda (value placements)
+      (and (or (revu-since-kept-p since value)
+               (seq-some (lambda (placement)
+                           (not (revu-annotation-settled
+                                 (revu-render-placement-annotation placement))))
+                         placements))
+           (or (null keep-p) (funcall keep-p value placements))))))
+
+;;;###autoload
+(defun revu-since-toggle ()
+  "Show only what changed since the Hand-off, or everything again.
+A hunk that holds an unsettled Annotation stays, and a file with
+nothing left to show is hidden whole.  With no Hand-off to compare with,
+as before the first one or in a patch or plain-file Review, say so and
+change nothing.  When nothing changed since the Hand-off, the filter
+goes on and says so."
+  (interactive)
+  (cond
+   (revu-since-changed-only
+    (setq revu-since-changed-only nil)
+    (revu-render)
+    (message "Hunks unchanged since the Hand-off are shown"))
+   ((null revu--since)
+    (message "There is no Hand-off to compare with"))
+   (t
+    (setq revu-since-changed-only t)
+    (revu-render)
+    (if (revu-since-unchanged-p revu--since
+                                (revu-ignore-hidden-paths
+                                 (revu-review-source (revu-review))
+                                 default-directory))
+        (message "Nothing has changed since the Hand-off")
+      (message "Hunks unchanged since the Hand-off are hidden")))))
 
 (provide 'revu-since)
 ;;; revu-since.el ends here

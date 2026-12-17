@@ -99,3 +99,15 @@ Settling (ADR-0007's amendment) happens on every pass, once for each Annotation
 an agent dealt with, so it has a key: `S`, in the canonical map, in normal and
 motion states, and in the palette. In evil, `S` substitutes a line, which a
 read-only render has nothing for, and it is no motion.
+
+## Amendment: `c` filters to what changed since the Hand-off, and has a key
+
+The three filters above live in the palette alone because they are seldom
+wanted. Showing only what changed since the Hand-off is wanted on every second
+pass, which is the pass it exists for, so it is the first filter with a key:
+`c`, in the canonical map, in normal and motion states, and in the palette.
+Otherwise it is a filter like the others: buffer-local, never persisted, and
+it changes no figure in the header. It combines with them, so a hunk shows
+only when every filter keeps it, and it keeps a hunk that holds an unsettled
+Annotation. In evil, `c` is the change operator, which a read-only render has
+no use for, and it is no motion.

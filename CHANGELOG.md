@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `c` shows only what changed since the Hand-off: it hides every hunk
+  unchanged since then, and `c` again shows them. A hunk that holds an
+  unsettled Annotation stays, and a file with nothing left to show
+  is hidden whole. It is a view like the other filters: it belongs to
+  the buffer, is never saved, changes no figure in the header and
+  combines with them. Before the first Hand-off it says there is nothing
+  to compare with. It is `c` in evil's normal and motion states too, and
+  in the palette.
 - After a Hand-off, an Annotation that was handed over, is not settled,
   and whose lines have changed since is touched: its heading says
   `touched` beside its Anchor state, and the header counts it. Its lines

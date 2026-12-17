@@ -156,6 +156,7 @@ up, `1` to `4` show levels, `q` buries the buffer. revu adds:
 | `r` | `r` | Toggle the Reviewed mark on the hunk or file at point |
 | `E` | `E` | Export the Review as revdiff markdown and hand the file to an agent |
 | `W` | `W` | Copy the Annotations not yet handed over, numbered and quoted, for an agent's chat (the Hand-off) |
+| `c` | `c` | Show only what changed since the Hand-off, or everything again |
 | `g` | `gr` | Reload the Sidecar and the Source, re-anchoring every Annotation |
 | `u` | `u` | Move a range Review to its new tip, keeping its Annotations and Reviewed marks |
 | `RET` | `RET` | Visit the line the Annotation or Source line at point refers to |
@@ -372,6 +373,17 @@ pasted diff and a plain file keep no diff and are not compared. When the
 kept diff is missing or cannot be read, revu says so once and opens the
 Review without the comparison. `revu-rename` moves the kept diff with
 the Review, and `revu-discard` deletes it.
+
+`c` hides every hunk that is unchanged since the Hand-off, and `c` again
+shows them. A hunk that holds an Annotation not yet settled stays, and so
+do the Annotations on a file and the orphaned ones that are not settled.
+A file with nothing left to show is hidden whole; a file with no hunks,
+such as a binary file or a pure rename, stays when the diff at the
+Hand-off did not have it the same. Like the other filters, `c` belongs to
+the buffer, is never saved, changes no figure in the header and combines
+with them: a hunk shows only when every filter keeps it. Before the first
+Hand-off `c` says there is nothing to compare with, and when nothing
+changed since the Hand-off, `c` says so.
 
 ### The second pass
 

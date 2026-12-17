@@ -27,9 +27,9 @@
 ;; walk siblings, `^' goes up, `1'-`4' show levels, `q' buries the
 ;; buffer.  revu adds `a' to annotate, `e' to edit, `k' to delete, `S' to
 ;; settle or unsettle, `r' to toggle a Reviewed mark, `E' to Export,
-;; `W' to copy for an agent's chat (the Hand-off), `g' to reload, `u'
-;; to move a range to its new tip, `RET' to visit what point is on,
-;; and `?' for the palette.
+;; `W' to copy for an agent's chat (the Hand-off), `c' to show only
+;; what changed since it, `g' to reload, `u' to move a range to its
+;; new tip, `RET' to visit what point is on, and `?' for the palette.
 ;;
 ;; `a' annotates whatever point is on and nothing wider: a selection is a
 ;; range, a Source line is a line, a file heading is that file, and the
@@ -184,6 +184,7 @@ are laid on top of it (ADR-0010)."
   "r" #'revu-reviewed-toggle
   "E" #'revu-export
   "W" #'revu-hand-off
+  "c" #'revu-since-toggle
   "g" #'revu-reload
   "u" #'revu-move-tip
   "RET" #'revu-visit
@@ -200,7 +201,9 @@ and `z' where evil-collection puts them for a magit-section buffer.  The
 Export keys keep `E' and `W' over evil\\='s WORD motions: a render
 nobody edits is not read a WORD at a time.  `u' moves a range to its new
 tip over evil\\='s undo, which a read-only render has nothing for, and
-`S' settles over evil\\='s line substitution, for the same reason.
+`S' settles over evil\\='s line substitution, and `c' shows only
+what changed since the Hand-off over evil\\='s change operator, for the
+same reason.
 `W' runs the Hand-off, and the revdiff copy, `revu-export-kill', is on
 no key: the palette has it on `w'.  No initial state is set: the buffer
 stays in normal state like any other.
@@ -229,6 +232,7 @@ same for magit's own buffers, and only for those."
                     (kbd "r") #'revu-reviewed-toggle
                     (kbd "E") #'revu-export
                     (kbd "W") #'revu-hand-off
+                    (kbd "c") #'revu-since-toggle
                     (kbd "gr") #'revu-reload
                     (kbd "u") #'revu-move-tip
                     (kbd "RET") #'revu-visit
@@ -280,7 +284,8 @@ the reviewer already knows the key for is not a palette."
     ("r" "toggle the mark" revu-reviewed-toggle)
     ("H" "hide what is reviewed" revu-reviewed-toggle-hide-reviewed)
     ("o" "only what is annotated" revu-reviewed-toggle-annotated-only)
-    ("i" "hide what is ignored" revu-ignore-toggle)]]
+    ("i" "hide what is ignored" revu-ignore-toggle)
+    ("c" "only what changed since the Hand-off" revu-since-toggle)]]
   [["Sidecar"
     ("g" "reload" revu-reload)
     ("p" "copy its path and contract" revu-sidecar-path)

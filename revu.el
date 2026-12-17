@@ -383,9 +383,11 @@ something to say about them does not read every file a second time."
     (revu-render-diff revu--files
                       (revu-reviewed-hidden-p review revu--files)
                       placements
-                      (revu-ignore-keep-p ignored
-                                          (revu-reviewed-keep-p review
-                                                                revu--files))
+                      (revu-ignore-keep-p
+                       ignored
+                       (revu-since-keep-p
+                        revu--since
+                        (revu-reviewed-keep-p review revu--files)))
                       (revu-reviewed-state-p review revu--files)
                       (revu--header review placements ignored)
                       revu--since)

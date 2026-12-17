@@ -58,6 +58,7 @@
       (should (eq (key-binding (kbd "r")) 'revu-reviewed-toggle))
       (should (eq (key-binding (kbd "E")) 'revu-export))
       (should (eq (key-binding (kbd "W")) 'revu-hand-off))
+      (should (eq (key-binding (kbd "c")) 'revu-since-toggle))
       (should (eq (key-binding (kbd "g")) 'revu-reload))
       (should (eq (key-binding (kbd "u")) 'revu-move-tip))
       (should (eq (key-binding (kbd "RET")) 'revu-visit))
@@ -217,6 +218,7 @@ evil-collection does for a magit-section buffer, bound by revu itself."
     (should (eq (keymap-lookup map "r") 'revu-reviewed-toggle))
     (should (eq (keymap-lookup map "E") 'revu-export))
     (should (eq (keymap-lookup map "W") 'revu-hand-off))
+    (should (eq (keymap-lookup map "c") 'revu-since-toggle))
     (should (eq (keymap-lookup map "g r") 'revu-reload))
     (should (eq (keymap-lookup map "u") 'revu-move-tip))
     (should (eq (keymap-lookup map "RET") 'revu-visit))
@@ -297,6 +299,7 @@ motions, which have always moved by visual line themselves."
                              'revu-reviewed-toggle-hide-reviewed
                              'revu-reviewed-toggle-annotated-only
                              'revu-ignore-toggle
+                             'revu-since-toggle
                              'revu-reload
                              'revu-sidecar-path
                              'revu-force-write

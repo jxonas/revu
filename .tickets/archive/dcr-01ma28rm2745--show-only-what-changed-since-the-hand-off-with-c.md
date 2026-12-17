@@ -1,30 +1,31 @@
 ---
 id: dcr-01ma28rm2745
 title: Show only what changed since the Hand-off with c
-status: open
+status: closed
 type: feature
 priority: 1
 mode: afk
 created: '2026-12-17T15:08:37.820424421Z'
-updated: '2026-12-17T18:19:24.913594602Z'
+updated: '2026-12-17T18:41:22.824510729Z'
+closed: '2026-12-17T18:41:22.824510729Z'
 parent: dcr-01ma28gnxmzg
 acceptance:
 - title: c leaves only new and changed hunks and those holding an unsettled Annotation, and c again restores the rest
-  done: false
+  done: true
 - title: A file with nothing to show is hidden whole, and file and orphaned Annotations that are unsettled stay visible
-  done: false
+  done: true
 - title: Header figures are the same with the filter on and off
-  done: false
+  done: true
 - title: The filter combines with the other three
-  done: false
+  done: true
 - title: Before the first Hand-off, c says there is nothing to compare with and changes nothing
-  done: false
+  done: true
 - title: When nothing changed since the Hand-off, c says so
-  done: false
+  done: true
 - title: c is in both maps and the palette, ADR-0010 is amended, and README and CHANGELOG describe it
-  done: false
+  done: true
 - title: eldev test -B, eldev lint and eldev compile are clean
-  done: false
+  done: true
 deps:
 - dcr-01ma28rk9zxk
 - dcr-01ma28rkvdbs
@@ -111,4 +112,12 @@ Settled by the user in the revu /iris session (2026-12-17T16:09Z, "all as recomm
 
 The whole spec is the parent epic, dcr-01ma28gnxmzg.
 
+## Notes
 
+**2026-12-17T18:40:10.919932156Z**
+
+c shows only what changed since the Hand-off: hunks new or changed, hunks holding an unsettled Annotation, and files without hunks that differ; c again shows everything. A buffer-local view filter in revu-since.el, composed in revu-render, bound in the canonical map, evil and the palette; ADR-0010 amended, README and CHANGELOG updated.
+
+**2026-12-17T18:41:22.824510729Z**
+
+c shows only what changed since the Hand-off: hunks new or changed, hunks holding an unsettled Annotation, and files without hunks that differ; c again shows everything. A buffer-local view filter in revu-since.el, composed in revu-render, bound in the canonical map, evil and the palette; ADR-0010 amended, README and CHANGELOG updated.

@@ -83,9 +83,9 @@ KEEP-P is the predicate `revu-render-diff' reads, or nil for the whole
 Source, and the result is nil too while nothing is HIDDEN."
   (if (null hidden)
       keep-p
-    (lambda (value annotated)
+    (lambda (value placements)
       (and (not (member (revu-render-value-path value) hidden))
-           (or (null keep-p) (funcall keep-p value annotated))))))
+           (or (null keep-p) (funcall keep-p value placements))))))
 
 (defun revu-ignore-figure (hidden placements hidden-files)
   "Return the header figure for HIDDEN, the paths hidden for being Ignored.

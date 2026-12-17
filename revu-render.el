@@ -494,15 +494,15 @@ reviewer can still see them."
                           lines))
                 placements)))
 
-(defun revu-render--annotated-p (placements hunk)
-  "Return non-nil when PLACEMENTS puts an Annotation on HUNK.
+(defun revu-render--placements-in (placements hunk)
+  "Return the PLACEMENTS that put an Annotation on a line of HUNK.
 PLACEMENTS are the ones already known to belong to HUNK's file.  A whole-file
 Annotation, and one whose Anchor was orphaned, belongs to no hunk: it
 renders under the file's own heading, which is where the annotated-only
 filter keeps it findable."
-  (seq-find (lambda (line)
-              (revu-render--placements-at placements (nth 1 line) (nth 0 line)))
-            (revu-diff-hunk-lines hunk)))
+  (seq-mapcat (lambda (line)
+                (revu-render--placements-at placements (nth 1 line) (nth 0 line)))
+              (revu-diff-hunk-lines hunk)))
 
 ;;;; The header at the top of the buffer
 
@@ -794,15 +794,16 @@ decides whether that section is rendered collapsed; a Reviewed mark
 collapses what it marks through it.  PLACEMENTS are the
 `revu-render-placement's of the Review's Annotations, which render as
 sections under the lines they are about.  KEEP-P is called with the value
-of each file and hunk section and with whether any Annotation is on it,
-and decides whether that section is rendered at all; the buffer's view
-filters shape the render through it, and a nil KEEP-P renders the whole
-Source.  STATE-P is called with the value of each file and hunk section
-and returns the Reviewed state to badge its heading with; the render
-knows marks only through it.  HEADER is the `revu-header' the buffer
-opens with, decided by the caller like everything else here; nil renders
-no header at all.  SINCE is the `revu-since' that marks the lines and
-hunks new since the Hand-off, or nil when there is none to compare with.
+of each file and hunk section and with the Placements on it, nil when it
+carries no Annotation, and decides whether that section is rendered at
+all; the buffer's view filters shape the render through it, and a nil
+KEEP-P renders the whole Source.  STATE-P is called with the value of
+each file and hunk section and returns the Reviewed state to badge its
+heading with; the render knows marks only through it.  HEADER is the
+`revu-header' the buffer opens with, decided by the caller like
+everything else here; nil renders no header at all.  SINCE is the
+`revu-since' that marks the lines and hunks new since the Hand-off, or
+nil when there is none to compare with.
 Point is left on the same line of the Source it was on, at the same
 column and the same height, or as near to that as this render can put
 it."
@@ -862,11 +863,11 @@ it."
                            (or plain (null keep-p)
                                (funcall keep-p
                                         (revu-render-hunk-value path hunk)
-                                        (revu-render--annotated-p mine hunk)))))
+                                        (revu-render--placements-in mine hunk)))))
                        (seq-map-indexed (lambda (hunk index)
                                           (cons index hunk))
                                         (revu-diff-file-hunks file)))))
-          (when (or (null keep-p) (funcall keep-p path (and mine t)))
+          (when (or (null keep-p) (funcall keep-p path mine))
             (magit-insert-section (revu-file-section
                                    path
                                    (and hidden-p (funcall hidden-p path)))

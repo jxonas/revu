@@ -357,8 +357,8 @@ filter is on, which is the whole Source."
   (let ((hide revu-reviewed-hide-reviewed)
         (annotated-only revu-reviewed-annotated-only))
     (when (or hide annotated-only)
-      (lambda (value annotated)
-        (and (or (not annotated-only) annotated)
+      (lambda (value placements)
+        (and (or (not annotated-only) placements)
              (not (and hide (revu-reviewed-p review files value))))))))
 
 ;;;; Marking

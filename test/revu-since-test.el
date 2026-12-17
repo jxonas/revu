@@ -419,5 +419,214 @@ nothing to compare with until the next one")))
                                     (file-truename (buffer-file-name buffer))))
           (kill-buffer buffer))))))
 
+;;;; Showing only what changed
+
+(defun revu-since-test--files ()
+  "Return the path of every file the buffer renders, in render order."
+  (mapcar (lambda (section) (oref section value))
+          (revu-fixture-sections 'revu-file-section)))
+
+(defun revu-since-test--hunks ()
+  "Return the section value of every hunk the buffer renders, in order."
+  (mapcar (lambda (section) (oref section value))
+          (revu-fixture-sections 'revu-hunk-section)))
+
+(defun revu-since-test--header ()
+  "Return the header\\='s text, as the reviewer reads it."
+  (let ((section (car (revu-fixture-sections 'revu-header-section))))
+    (buffer-substring-no-properties (oref section start) (oref section end))))
+
+(ert-deftest revu-since-c-leaves-only-what-changed-and-c-again-restores ()
+  "c keeps the hunks new or changed since the Hand-off and those holding an
+Annotation not yet settled, and hides the rest; c again shows them all.
+A settled Annotation keeps nothing, and the filter is never saved."
+  (revu-fixture-in-repo root
+    (revu-fixture-two-hunk-alpha root)
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      (revu-fixture-goto-line-matching "^\\+alpha ten changed$")
+      (revu-annotate-line "question" "Why ten?")
+      (revu-since-test--hand-off)
+      (revu-fixture-write-file
+       root "alpha.txt"
+       (revu-since-test--alpha '("alpha one\n" . "alpha one changed again\n")
+                               '("alpha ten\n" . "alpha ten changed\n")))
+      (revu-reload)
+      (let ((files (revu-since-test--files))
+            (hunks (revu-since-test--hunks)))
+        (should (equal (length hunks) 4))
+        (should (equal (revu-since-test--said
+                        (keymap-lookup revu-mode-map "c"))
+                       '("Hunks unchanged since the Hand-off are hidden")))
+        ;; The first hunk changed, the second holds the question.
+        (should (equal (revu-since-test--files) '("alpha.txt")))
+        (should (equal (length (revu-since-test--hunks)) 2))
+        ;; A reload keeps the filter on.
+        (revu-reload)
+        (should (equal (revu-since-test--files) '("alpha.txt")))
+        ;; Settled, the question keeps its hunk no longer.
+        (revu-fixture-goto-line-matching "^ +Why ten\\?$")
+        (revu-annotate-settle)
+        (should (equal (length (revu-since-test--hunks)) 1))
+        (should (string-match-p "  changed\\'"
+                                (car (revu-since-test--headings "alpha.txt"))))
+        (should-not (string-match-p "changed_only\\|changed-only"
+                                    (revu-fixture-sidecar-text root "worktree")))
+        (revu-since-toggle)
+        (should (equal (revu-since-test--files) files))
+        (should (equal (revu-since-test--hunks) hunks))
+        ;; It belongs to the buffer: a reopened Review shows everything.
+        (revu-since-toggle)
+        (kill-buffer)
+        (with-current-buffer (revu-since-test--open root)
+          (should-not revu-since-changed-only)
+          (should (equal (revu-since-test--files) files)))))))
+
+(ert-deftest revu-since-c-hides-a-file-whole-but-keeps-unsettled-file-annotations ()
+  "A file with nothing to show is hidden whole.  An Annotation on a file,
+and an orphaned one, keep their file while they are not settled."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      (revu-fixture-goto-line-matching "^modified +beta\\.txt$")
+      (revu-annotate-file "question" "Why beta?")
+      (revu-fixture-goto-line-matching "^\\+alpha seven in the worktree$")
+      (revu-annotate-line "change" "About seven")
+      (revu-since-test--hand-off)
+      ;; An agent rewrites the Anchor of the line Annotation into one no
+      ;; file holds, which orphans it under the heading of alpha.txt.
+      (let ((file (expand-file-name ".revu/reviews/worktree.json" root)))
+        (with-temp-file file
+          (insert (thread-last
+                    (revu-fixture-sidecar-text root "worktree")
+                    (replace-regexp-in-string
+                     "alpha \\(four\\|five\\|six\\|seven in the worktree\\|eight\\|nine\\|ten\\)"
+                     "never written")
+                    (replace-regexp-in-string
+                     "\"digest\":\"[0-9a-f]+\""
+                     (format "\"digest\":\"%s\"" (make-string 64 ?0)))))))
+      (revu-reload)
+      (should (string-match-p "change #[0-9]+ touched \\[orphaned\\]"
+                              (revu-fixture-render)))
+      (revu-since-toggle)
+      (should (equal (revu-since-test--files) '("alpha.txt" "beta.txt")))
+      (should-not (revu-since-test--hunks))
+      (should (string-match-p "Why beta\\?" (revu-fixture-render)))
+      (should (string-match-p "About seven" (revu-fixture-render)))
+      (revu-fixture-goto-line-matching "^ +Why beta\\?$")
+      (revu-annotate-settle)
+      (should (equal (revu-since-test--files) '("alpha.txt")))
+      (revu-fixture-goto-line-matching "^ +About seven$")
+      (revu-annotate-settle)
+      (should-not (revu-since-test--files)))))
+
+(ert-deftest revu-since-c-keeps-a-file-without-hunks-only-when-it-differs ()
+  "A pure rename the Hand-off had is unchanged; one made since is kept."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      (revu-since-test--hand-off)
+      (revu-fixture-git-output root "mv" "README.md" "README-moved.md")
+      (revu-reload)
+      (should (member "delta-renamed.txt" (revu-since-test--files)))
+      (revu-since-toggle)
+      (should (equal (revu-since-test--files) '("README-moved.md"))))))
+
+(ert-deftest revu-since-c-changes-no-header-figure ()
+  "The header reads the same with the filter on and off."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      (revu-since-test--hand-off)
+      (revu-fixture-write-file root "README.md" "# Fixture\n\nTouched at last.\n")
+      (revu-reload)
+      (let ((header (revu-since-test--header)))
+        (revu-since-toggle)
+        (should (equal (revu-since-test--files) '("README.md")))
+        (should (equal (revu-since-test--header) header))))))
+
+(ert-deftest revu-since-c-combines-with-the-other-filters ()
+  "A hunk shows only when every filter keeps it."
+  (revu-fixture-in-repo root
+    (revu-fixture-two-hunk-alpha root)
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      (revu-since-test--hand-off)
+      (revu-fixture-write-file
+       root "alpha.txt"
+       (revu-since-test--alpha '("alpha one\n" . "alpha one changed again\n")
+                               '("alpha ten\n" . "alpha ten changed again\n")))
+      (revu-fixture-write-file root "README.md" "# Fixture\n\nTouched at last.\n")
+      (revu-reload)
+      (revu-since-toggle)
+      (should (equal (revu-since-test--files) '("README.md" "alpha.txt")))
+      ;; Annotated-only drops the changed hunks with no Annotation.
+      (revu-fixture-goto-line-matching "^\\+alpha one changed again$")
+      (revu-annotate-line "question" "Why again?")
+      (revu-reviewed-toggle-annotated-only)
+      (should (equal (revu-since-test--hunks)
+                     (list (car (revu-since-test--hunks)))))
+      (should (equal (caar (revu-since-test--hunks)) "alpha.txt"))
+      (revu-reviewed-toggle-annotated-only)
+      ;; Hide-reviewed drops a changed hunk once it is marked.
+      (revu-fixture-goto-line-matching "^\\+Touched at last\\.$")
+      (revu-reviewed-toggle)
+      (revu-reviewed-toggle-hide-reviewed)
+      (should (equal (revu-since-test--files) '("alpha.txt")))
+      ;; Hiding Ignored paths drops a changed one too.
+      (revu-reviewed-toggle-hide-reviewed)
+      (revu-fixture-write-file root ".review/ignore" "README.md\n")
+      (revu-reload)
+      (should-not (member "README.md" (revu-since-test--files))))))
+
+(ert-deftest revu-since-c-before-the-first-hand-off-changes-nothing ()
+  "Before the first Hand-off, c says there is nothing to compare with.
+A patch Review and a plain-file Review, which keep no diff, say the same."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      (let ((text (revu-fixture-render)))
+        (should (equal (revu-since-test--said #'revu-since-toggle)
+                       '("There is no Hand-off to compare with")))
+        (should-not revu-since-changed-only)
+        (should (equal (revu-fixture-render) text))))
+    (with-temp-buffer
+      (insert (revu-diff-worktree-text root "HEAD"))
+      (with-current-buffer (revu-diff-buffer (current-buffer) "pasted")
+        (revu-since-test--hand-off)
+        (should (equal (revu-since-test--said #'revu-since-toggle)
+                       '("There is no Hand-off to compare with")))
+        (should-not revu-since-changed-only)))
+    (revu-file (expand-file-name "README.md" root) "plain")
+    (with-current-buffer (revu-buffer-name "plain")
+      (revu-since-test--hand-off)
+      (should (equal (revu-since-test--said #'revu-since-toggle)
+                     '("There is no Hand-off to compare with")))
+      (should-not revu-since-changed-only))))
+
+(ert-deftest revu-since-c-keeps-everything-once-the-comparison-is-lost ()
+  "With the filter on and the kept diff lost, a reload shows everything,
+and c turns the filter off."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      (let ((files (revu-since-test--files))
+            (hunks (revu-since-test--hunks)))
+        (revu-since-test--hand-off)
+        (revu-reload)
+        (revu-since-toggle)
+        (should-not (revu-since-test--hunks))
+        (delete-file (expand-file-name ".revu/hand-offs/worktree.diff" root))
+        (revu-reload)
+        (should revu-since-changed-only)
+        (should (equal (revu-since-test--files) files))
+        (should (equal (revu-since-test--hunks) hunks))
+        (should (equal (revu-since-test--said #'revu-since-toggle)
+                       '("Hunks unchanged since the Hand-off are shown")))
+        (should-not revu-since-changed-only)))))
+
+(ert-deftest revu-since-c-says-when-nothing-changed ()
+  "With nothing changed since the Hand-off, c says so."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-diff-worktree nil "worktree")
+      (revu-since-test--hand-off)
+      (revu-reload)
+      (should (equal (revu-since-test--said #'revu-since-toggle)
+                     '("Nothing has changed since the Hand-off")))
+      (should-not (revu-since-test--hunks)))))
+
 (provide 'revu-since-test)
 ;;; revu-since-test.el ends here
