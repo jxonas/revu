@@ -6,12 +6,14 @@ type: bug
 priority: 3
 mode: afk
 created: '2026-12-17T18:09:41.456938779Z'
-updated: '2026-12-17T21:03:09.245120718Z'
+updated: '2026-12-17T21:31:29.288366068Z'
 closed: '2026-12-17T21:03:09.245120718Z'
 tags:
 - settled
 links:
 - dcr-01ma28gnxmzg
+- dcr-01ma2ynn0p1x
+- dcr-01ma2ynn4fsw
 acceptance:
 - title: A Sidecar in which two Annotations share an id is refused by `revu-sidecar-load` with `revu-invalid-sidecar`, naming both positions and the id, and the file is left untouched
   done: true

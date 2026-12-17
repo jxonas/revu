@@ -6,12 +6,16 @@ type: bug
 priority: 3
 mode: afk
 created: '2026-12-17T18:09:41.215112985Z'
-updated: '2026-12-17T21:17:14.103969077Z'
+updated: '2026-12-17T21:31:30.017222075Z'
 closed: '2026-12-17T21:17:14.103969077Z'
 tags:
 - settled
 links:
 - dcr-01ma28gnxmzg
+- dcr-01ma2ynnac7z
+- dcr-01ma2ynnfzn4
+- dcr-01ma2ynnnk66
+- dcr-01ma2ynnv8yf
 acceptance:
 - title: Reload refuses a Sidecar whose Source base is not a string, names the field, and leaves the buffer and the file as they were
   done: true
