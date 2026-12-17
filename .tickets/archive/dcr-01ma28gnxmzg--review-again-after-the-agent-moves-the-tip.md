@@ -1,12 +1,13 @@
 ---
 id: dcr-01ma28gnxmzg
 title: Review again after the agent moves the tip
-status: open
+status: closed
 type: epic
 priority: 1
 mode: afk
 created: '2026-12-17T15:04:17.588277757Z'
-updated: '2026-12-17T18:09:41.456938779Z'
+updated: '2026-12-17T18:43:09.437106872Z'
+closed: '2026-12-17T18:43:09.437106872Z'
 links:
 - dcr-01ma2dwswkgz
 - dcr-01ma2k44kmgj
@@ -216,3 +217,9 @@ eldev test -B, eldev lint and eldev compile must be clean for every slice. READM
 - The stale tip, the misplaced Annotation and the RET fault were reproduced in a scratch repository on 2026-12-17, at 010c9f5.
 - A rebase onto a newer main leaves the recorded base an ancestor of the new tip, so the diff then shows main's own changes as well. The notice that the tip was rewritten is the only warning in this spec. If it happens often, moving the base deserves a ticket.
 - This epic is the spec. It is to be cut into child tickets before anyone starts on it.
+
+## Notes
+
+**2026-12-17T18:43:09.437106872Z**
+
+All eight slices landed: a range is located in its head (9921d60), the header says when its tip moved (595cff1), u moves the tip (4991aa2), W copies only new Annotations for a chat (761f9b2), what is new since the Hand-off is marked (893e7f9), S settles (11cb560), touched Annotations are flagged (a3f8c9f) and c filters to what changed (c57d243). eldev test -B 459/459, lint and compile clean at c57d243.
