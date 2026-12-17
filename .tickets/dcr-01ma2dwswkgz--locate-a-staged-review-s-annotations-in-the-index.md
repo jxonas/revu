@@ -6,13 +6,32 @@ type: bug
 priority: 3
 mode: afk
 created: '2026-12-17T16:38:17.735292356Z'
-updated: '2026-12-17T21:31:03.045206092Z'
+updated: '2026-12-17T21:37:24.682461071Z'
 links:
 - dcr-01ma28rj6ss2
 - dcr-01ma28gnxmzg
+tags:
+- settled
+acceptance:
+- title: With two unstaged lines put in above a staged line, its Annotation is fresh on the index's line 2 and the revdiff Export writes `## beta.txt:2 (+)`
+  done: false
+- title: A file the index holds and the disk lacks keeps its staged Annotations fresh
+  done: false
+- title: A path `git rm --cached` took out of the index resolves `deleted` and its Annotation is orphaned, though the disk still holds the line
+  done: false
+- title: An Annotation on a path the index holds as intent-to-add, or on a conflicted path, is orphaned with its path `present`, and nothing signals
+  done: false
+- title: '`RET` on a staged line or a staged Annotation lands on the shifted line in the file on disk, follows a rename after `git add -N`, says the file is gone after a plain `mv`, and stays put with a message when the line is not on disk'
+  done: false
+- title: ADR-0003, ADR-0004 and ADR-0006 carry the staged amendments, ADR-0010's RET bullet is replaced and CHANGELOG's Fixed has the entry, each as quoted under Decisions
+  done: false
+- title: '`eldev compile`, `eldev lint` and `eldev test -B` are clean'
+  done: false
 ---
 
 ## Description
+
+
 
 A staged Review locates its Annotations in the files on disk. Its Anchors are taken in the index (`revu-annotate--head-content`), but its Placements are read from the worktree, so once the worktree drifts from what was staged, an Annotation can be drawn as moved or orphaned and exported with the disk's line number. It is the same fault dcr-01ma28rj6ss2 fixed for ranges (revu@9921d60). That ticket's spec point 1 kept staged Sources unchanged on purpose, so this was left out of it.
 
@@ -25,6 +44,11 @@ A staged Review reads its current content from the index, whatever the worktree 
 - `revu-annotate--content-of` and `revu-annotate-locate-on-disk` in revu-annotate.el: a range reads its head blob, and every other Source reads the disk.
 - `revu-diff-resolve-paths` in revu-diff.el: a staged Source compares `<base>` against the disk.
 - The class sweep on dcr-01ma28rj6ss2, whose "out" list names staged current content.
+
+Out:
+- After `git restore --staged` the Annotation is re-found on HEAD's line as `fresh` by the ladder's context rung: existing behaviour, not this fix (implementation note 9).
+- A conflicted path has no one content in the index, so its line Annotations stay orphaned until it is resolved and staged: a test, no code (note 6).
+- The revdiff Export, `E`, sends the index's line number, which is wrong for an agent working in a worktree with unstaged lines above: the accepted cost the ADR-0006 amendment below records.
 
 ### Decisions
 
@@ -153,3 +177,40 @@ No change. Placement and Path resolution are defined at load time without naming
 9. After `git restore --staged` the index holds HEAD's line where the staged one was; the context rung re-finds the Annotation on that line as `fresh` (the ladder's existing behaviour, revu-anchor.el:187-192). Not part of this fix.
 
 The merge-conflict case (note 6) gets a test and no code.
+
+#### Class sweep
+
+Class: every load-time or visit-time read of what a git Source's path holds today that asks the disk when the Source's diff was taken from other content (a range's head, a staged Review's index).
+
+Searches at f1d1d50, with each hit's outcome:
+
+- `rg -n 'file-content|file-regular-p|file-exists-p|insert-file-contents|find-file-noselect' --glob '*.el' --glob '!test/**'`:
+  - `revu-annotate--current-content` (revu-annotate.el): **in**, note 1.
+  - `revu-annotate-locate-on-disk` (revu-annotate.el): **in**, note 3.
+  - `revu-diff--missing-paths` (revu-diff.el): **in**, note 2.
+  - `revu-annotate--head-content` (revu-annotate.el): **out**, it already reads the index for a staged Source; it is where Anchors are taken.
+  - `revu-visit--file` (revu-keymap.el): **in**, through locate-on-disk; docstring per note 7.
+  - `revu--file-content` (revu.el:396, 463): **out**, it reads a plain-file Source, whose content is the disk.
+  - revu.el:534, 549, 754, 899, 1226, revu-sidecar.el, revu-since.el:382, revu-export.el:306, revu-diff.el:348, 374: **out**, each reads a Sidecar, an Export, the ignore list or a temporary index, not a Source's path.
+- `rg -n '"range"' --glob '*.el' --glob '!test/**'` (every branch a range fix could have added):
+  - revu-diff.el `revu-diff--name-status-arguments`: **in**, note 2.
+  - revu.el:292 `revu--look-up-moved` and :638 the move-the-tip command: **out**, a staged Review has no head to move.
+  - revu.el:816 `revu--parted`: **out**, its docstring records that a staged Source never parts.
+  - revu.el:311, 455, revu-record.el, revu-chat.el:71, 108, revu-export.el:150, revu-annotate.el:248: **out**, Target-kind or description branches; the Export and chat Export take the Placement's line, so they follow note 1 with no change.
+- `rg -n 'located-content|content-of' revu-chat.el revu-annotate.el`: the chat Export's quote and `revu-annotate--touched-p` read the content a Placement was located in, through `revu-annotate--content-of`: **in** by consequence, no change.
+- Reviewed marks (revu-reviewed.el) digest diff hunks, and the Hand-off comparison (revu-since.el) compares diffs: **out**, both read `git diff --cached` output, not the disk.
+
+Mechanism: the default, the staged branch at each site. The class-wide mechanism, one "content this Source's diff is taken from" reader that every Placement and Path resolution goes through, is what note 1 makes `revu-annotate--head-content` for current content; no further adoption is proposed.
+
+Door sweep: none. The slice adds no rule that refuses or allows anything; it changes where a staged Review reads its content.
+
+#### Trial
+
+Trial at f1d1d503f75644c943c9ec76d7bc0fac395f62f3 in a scratch worktree, removed after. Patch: /tmp/refine-dcr-01ma2dwswkgz-trial.patch, base f1d1d503f75644c943c9ec76d7bc0fac395f62f3, 11 files (revu-annotate.el, revu-diff.el, revu-keymap.el, the three test files, ADR-0003, -0004, -0006, -0010, CHANGELOG.md); `git apply --check` and apply on a clean checkout of the base, then `eldev compile`, were clean.
+
+- Code as notes 1-3 and 7: `revu-annotate--current-content` is `revu-annotate--head-content`; `revu-diff--renames` takes an argument list; a shared `revu-diff--resolution` builds the alist for `revu-diff-resolve-paths` and the new `revu-diff-resolve-on-disk`; `revu-diff--missing-paths` lists the index with `ls-files -z --cached`.
+- Ten new tests, eight red at the base and green after: Placement fresh at line 2 and Export `## beta.txt:2 (+)` with two unstaged lines above; a file the index holds and the disk lacks stays fresh; `git rm --cached` resolves `deleted` and orphans; intent-to-add resolves `present` and orphans; a conflicted path (`UU`) resolves `present` and orphans, nothing signals; RET on a staged line lands on line 4; RET follows a rename after `git add -N`; RET stays put when the line is not on disk. Two pass at the base and guard behaviour the fix must keep: RET on a staged Annotation lands on line 4, and RET after a plain `mv` says the file is gone.
+- `eldev compile` clean, `eldev lint` "Linters have no complaints" (one doc-linter hit, a docstring line opening with `(`, fixed in the trial), `eldev test -B` 476 of 476 (466 at the base, all unchanged and green). The `\\='` grep shows only the existing plural possessive in revu-record.el.
+
+- Reconciled at f1d1d503f75644c943c9ec76d7bc0fac395f62f3.
+
