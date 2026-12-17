@@ -13,6 +13,11 @@ How to run this repo's checks, and what each one needs. The rules they enforce a
 
 One test file: `eldev test -B -f revu-render-test.el`.
 
+Run the three one after another: eldev commands share a lock, and two at once fail with "Cannot resolve lock
+conflict". Run `eldev compile` before `eldev test`, so a stale `.elc` does not slow the render cost test
+into a false failure. In a scratch worktree, copy the main checkout's `.eldev` in with `cp -a` before the
+first eldev run, or it downloads every dependency again.
+
 ## Opening a Review by hand
 
 The fixture repository is the only way to get a real Review buffer to look at. `Eldev` gives the
