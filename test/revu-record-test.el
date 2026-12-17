@@ -280,6 +280,50 @@ Source nobody can read, so it is refused like any other broken record."
                                  " \"annotations\": []}\n"))))
       (should (string-match-p "no diff text" message)))))
 
+(ert-deftest revu-sidecar-refuses-a-source-field-that-is-not-a-string ()
+  "A Source base, head or path that a reload or a resume reads is a string.
+A number, a JSON null and a missing field are each refused, naming the
+field, before git or a string function fails on it.  A base or a head on
+a kind that records none is checked too: a resume under another kind
+reads it as a Revision."
+  (revu-record-test--with-sidecar root file
+    (dolist (case '(("{\"kind\":\"worktree\",\"base\":3}" . "worktree Source base")
+                    ("{\"kind\":\"worktree\",\"base\":null}" . "worktree Source base")
+                    ("{\"kind\":\"worktree\"}" . "worktree Source base")
+                    ("{\"kind\":\"worktree\",\"base\":\"a\",\"head\":3}" . "worktree Source head")
+                    ("{\"kind\":\"staged\",\"base\":3}" . "staged Source base")
+                    ("{\"kind\":\"staged\",\"base\":null}" . "staged Source base")
+                    ("{\"kind\":\"staged\"}" . "staged Source base")
+                    ("{\"kind\":\"range\",\"base\":3,\"head\":\"b\"}" . "range Source base")
+                    ("{\"kind\":\"range\",\"base\":null,\"head\":\"b\"}" . "range Source base")
+                    ("{\"kind\":\"range\",\"head\":\"b\"}" . "range Source base")
+                    ("{\"kind\":\"range\",\"base\":\"a\",\"head\":3}" . "range Source head")
+                    ("{\"kind\":\"range\",\"base\":\"a\",\"head\":null}" . "range Source head")
+                    ("{\"kind\":\"range\",\"base\":\"a\"}" . "range Source head")
+                    ("{\"kind\":\"file\",\"path\":3}" . "file Source path")
+                    ("{\"kind\":\"file\",\"path\":null}" . "file Source path")
+                    ("{\"kind\":\"file\"}" . "file Source path")
+                    ("{\"kind\":\"file\",\"path\":\"a\",\"base\":3}" . "file Source base")
+                    ("{\"kind\":\"patch\",\"text\":\"t\",\"head\":3}" . "patch Source head")))
+      (let ((message (revu-record-test--refusal
+                      file (format "{\"schema\":1,\"name\":\"n\",\"source\":%s,\
+\"created\":\"2026-08-23T10:00:00Z\",\"updated\":\"2026-08-23T10:00:00Z\",\
+\"annotations\":[]}\n"
+                                   (car case)))))
+        (should (string-search (concat (cdr case) " is not a string") message))))))
+
+(ert-deftest revu-sidecar-refuses-an-updated-that-is-not-a-timestamp ()
+  "An updated that is a number or a JSON null is refused, like a handed_off.
+The Review list sorts on updated as a string."
+  (revu-record-test--with-sidecar root file
+    (dolist (updated '("3" "null"))
+      (let ((message (revu-record-test--refusal
+                      file (format "{\"schema\":1,\"name\":\"worktree\",\
+\"source\":{\"kind\":\"worktree\",\"base\":\"HEAD\"},\
+\"created\":\"2026-08-23T10:00:00Z\",\"updated\":%s,\"annotations\":[]}\n"
+                                   updated))))
+        (should (string-search "updated is not a timestamp" message))))))
+
 (ert-deftest revu-review-name-tells-a-worktree-base-apart ()
   "A worktree taken against a Revision is its own Review, HEAD keeps its own.
 The name of the worktree against HEAD ignores the commit, so the Review
@@ -332,7 +376,7 @@ Review by mistake."
   (revu-record-test--with-sidecar root file
     (let ((message (revu-record-test--refusal
                     file "{\"schema\":1,\"name\":\"worktree\",\
-\"source\":{\"kind\":\"worktree\"},\"created\":\"2026-08-23T10:00:00Z\",\
+\"source\":{\"kind\":\"worktree\",\"base\":\"HEAD\"},\"created\":\"2026-08-23T10:00:00Z\",\
 \"updated\":\"2026-08-23T10:00:00Z\",\"annotations\":[\
 {\"id\":\"01AAAAAAAAAAAAAAAAAAAAAAAA\",\"kind\":\"note\",\
 \"target\":{\"kind\":\"file\",\"path\":\"a\"},\"body\":\"fine\",\
@@ -351,7 +395,7 @@ least one of the two bodies."
   (revu-record-test--with-sidecar root file
     (let ((message (revu-record-test--refusal
                     file "{\"schema\":1,\"name\":\"worktree\",\
-\"source\":{\"kind\":\"worktree\"},\"created\":\"2026-08-23T10:00:00Z\",\
+\"source\":{\"kind\":\"worktree\",\"base\":\"HEAD\"},\"created\":\"2026-08-23T10:00:00Z\",\
 \"updated\":\"2026-08-23T10:00:00Z\",\"annotations\":[\
 {\"id\":\"01AAAAAAAAAAAAAAAAAAAAAAAA\",\"kind\":\"note\",\
 \"target\":{\"kind\":\"file\",\"path\":\"a\"},\"body\":\"first\",\

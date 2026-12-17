@@ -1,27 +1,28 @@
 ---
 id: dcr-01ma2k44v5k7
 title: Refuse a Sidecar whose Source base, head or path, or whose updated, is not a string
-status: open
+status: closed
 type: bug
 priority: 3
 mode: afk
 created: '2026-12-17T18:09:41.215112985Z'
-updated: '2026-12-17T21:09:12.643668969Z'
+updated: '2026-12-17T21:17:14.103969077Z'
+closed: '2026-12-17T21:17:14.103969077Z'
 tags:
 - settled
 links:
 - dcr-01ma28gnxmzg
 acceptance:
 - title: Reload refuses a Sidecar whose Source base is not a string, names the field, and leaves the buffer and the file as they were
-  done: false
+  done: true
 - title: Loading a Sidecar refuses a worktree, staged or range Source whose base is not a string, a range Source whose head is not a string, and a file Source whose path is not a string, each as a number, a JSON null or a missing field
-  done: false
+  done: true
 - title: Loading a Sidecar refuses a base or a head that is present and not a string on a Source of any kind
-  done: false
+  done: true
 - title: Loading a Sidecar refuses an updated that is present and not a string, so the Review list leaves that Sidecar out instead of signalling
-  done: false
+  done: true
 - title: eldev compile, eldev lint and eldev test -B are clean
-  done: false
+  done: true
 ---
 
 ## Description
@@ -82,3 +83,13 @@ Trial (2026-12-17, scratch worktree detached at db4de9c; patch /tmp/refine-dcr-0
 - Before the fix, through the real path (probe at b78408b; the Source and updated checks are the same at db4de9c): base=3, null or missing, path=3, null or missing, and head=3 or null each made `revu-reload` or a reopen signal `wrong-type-argument` or `revu-git-failed`; updated=3 made `revu--reviews` signal `(wrong-type-argument stringp 3)`.
 - After the fix: each case is refused with `revu-invalid-sidecar` naming the field; the reload test shows the buffer and the file unchanged; `revu--reviews` leaves the bad Sidecar out of the list.
 - The three new tests are red at db4de9c and green with the patch. Suite: 463 tests at db4de9c, 466 with the patch, all passing. `eldev compile` and `eldev lint` clean. The saved patch passes `git apply --check` on db4de9c, applies, and compiles.
+
+## Notes
+
+**2026-12-17T21:16:20.917060626Z**
+
+revu-review-validate refuses a Sidecar whose worktree, staged or range base, range head or file path is missing or not a string, whose base or head is present and not a string on any kind, or whose updated is present and not a string, naming the kind and field, through revu--validate-source-fields. Load table, reload test and CHANGELOG entry added; 469 tests, compile and lint clean.
+
+**2026-12-17T21:17:14.103969077Z**
+
+revu-review-validate refuses a Sidecar whose worktree, staged or range base, range head or file path is missing or not a string, whose base or head is present and not a string on any kind, or whose updated is present and not a string, naming the kind and field, through revu--validate-source-fields. Load table, reload test and CHANGELOG entry added; 466 tests, compile and lint clean.

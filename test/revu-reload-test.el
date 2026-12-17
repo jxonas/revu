@@ -213,6 +213,20 @@ wrote it, so neither body is lost to the next write."
         (should (string-match-p "share the id" message))
         (should (string-search (revu-annotation-id original) message))))))
 
+(ert-deftest revu-reload-refuses-a-source-base-that-is-not-a-string ()
+  "A Source base an agent wrote as a number refuses the Sidecar on reload.
+The buffer keeps its Review, the file stays as the agent wrote it, and
+the message names the field."
+  (revu-fixture-in-repo root
+    (with-current-buffer (revu-reload-test--open-worktree root)
+      (let* ((review (revu-fixture-sidecar root "worktree"))
+             (source (copy-alist (revu-review-source review))))
+        (setf (alist-get 'base source) 3)
+        (setf (alist-get 'source review) source)
+        (let ((message (revu-reload-test--refusal
+                        root "worktree" (revu-review-encode review))))
+          (should (string-match-p "worktree Source base is not a string" message)))))))
+
 (defun revu-reload-test--annotate-another ()
   "Annotate a second line of the rendered worktree diff."
   (revu-fixture-goto-line-matching "alpha five")

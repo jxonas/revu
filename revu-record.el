@@ -791,6 +791,32 @@ any other malformed record."
                           (integerp (aref span 0)) (integerp (aref span 1))))
                  "reviewed[%d] has a span that is not two line numbers" index)))
 
+(defun revu--validate-source-fields (source)
+  "Signal unless SOURCE has as a string each field a reload or resume needs.
+A reload and a resume each read the Source again: a worktree is diffed
+against its base, a staged Source reads a removed line from its base, a
+range is diffed from its base to its head, a file is read at its path
+and a patch is parsed from its text.  Such a field that is not a string
+fails inside git or a string function, and a staged Source with no base
+fails in the chat Export, so the Sidecar is refused here instead, naming
+the field, like any other malformed record.  A resume reads a base or a
+head as a Revision whatever the kind, because a Review can be resumed
+under another kind\\='s command, so a base or a head present on any kind
+is checked too."
+  (let* ((kind (revu-source-kind source))
+         (needed (pcase kind
+                   ((or "worktree" "staged") '(base))
+                   ("range" '(base head))
+                   ("file" '(path)))))
+    (dolist (field '(base head path))
+      (when (or (memq field needed)
+                (and (memq field '(base head)) (assq field source)))
+        (revu--check (stringp (alist-get field source))
+                     "the Sidecar's %s Source %s is not a string" kind field)))
+    (when (equal kind "patch")
+      (revu--check (stringp (revu-source-text source))
+                   "the Sidecar's patch Source carries no diff text"))))
+
 (defun revu-review-validate (review)
   "Signal unless REVIEW is a valid schema v1 Review; return REVIEW.
 A Sidecar is refused whole: one broken record refuses the file rather
@@ -812,9 +838,10 @@ least one of the two bodies."
                        revu-source-kinds)
                "the Sidecar has an unknown Source kind: %s"
                (revu-source-kind (revu-review-source review)))
-  (when (equal (revu-source-kind (revu-review-source review)) "patch")
-    (revu--check (stringp (revu-source-text (revu-review-source review)))
-                 "the Sidecar's patch Source carries no diff text"))
+  (revu--validate-source-fields (revu-review-source review))
+  (let ((updated (assq 'updated review)))
+    (revu--check (or (null updated) (stringp (cdr updated)))
+                 "the Sidecar's updated is not a timestamp"))
   (let ((paths (alist-get 'paths (revu-review-source review))))
     (revu--check (or (null paths)
                      (and (vectorp paths) (seq-every-p #'stringp paths)))

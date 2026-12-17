@@ -95,6 +95,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A Sidecar whose Source `base`, `head` or `path`, or whose
+  `updated`, is not a string is refused on load and on reload, naming
+  the field. A number or a JSON null in one of those, or a missing one,
+  made reload, a resume or the chat Export fail inside git or a string
+  function, and an `updated` that was not a string made `revu-open`
+  fail for every Review.
 - A Sidecar in which two Annotations share an id is refused on load and
   on reload, naming both. `W`, `e`, `S` and deleting act on an
   Annotation by its id, so an agent that copied one and kept its id lost
