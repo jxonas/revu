@@ -460,7 +460,7 @@ not resumed as the Review of a different commit tomorrow."
                    def)))
         (call-interactively #'revu-diff-commit))
       (should (equal default "HEAD"))
-      (should (member "feature" collection))
+      (should (test-completion "feature" collection))
       (should-not require-match))
     (let ((name (format "%s..%s"
                         (revu-review-test--short root "HEAD^")

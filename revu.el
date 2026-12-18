@@ -580,7 +580,7 @@ from under the reviewer, who reloads and looks first."
 
 (defun revu--read-tip ()
   "Prompt for the tip a range Review is to move to, offering HEAD."
-  (read-string "Move the Review to tip: " "HEAD"))
+  (revu--read-revision "Move the Review to tip: " "HEAD"))
 
 (defun revu--new-tip (source root ask)
   "Return the tip the range SOURCE is to move to in ROOT, as (TYPED . COMMIT).
@@ -928,15 +928,36 @@ echoed as what it is."
       (message "%s" notice))
     buffer))
 
+(defun revu--revision-completion-table (names)
+  "Return a completion table over the Revisions NAMES, one end at a time.
+What is typed after the last `..' or `...' completes as a Revision of
+its own, and what comes before it is kept as typed, so both ends of a
+range complete at the base prompt of `revu-diff-range'.  The split is
+reported as the table's completion boundaries, so any completion style
+or framework completes only the last end."
+  (lambda (string predicate action)
+    (let ((start (save-match-data
+                   (if (string-match ".*\\.\\.\\.?" string) (match-end 0) 0))))
+      (completion-table-with-context (substring string 0 start) names
+                                     (substring string start)
+                                     predicate action))))
+
+(defun revu--read-revision (prompt &optional initial default)
+  "Prompt with PROMPT for a Revision, or for a range of two, and return it.
+Completion is over HEAD and the local branches and tags, each end of a
+range on its own, and any other Revision can be written instead: no
+match is required, because git reads far more than revu can list.
+INITIAL is put in the minibuffer to start with, and DEFAULT is what an
+empty answer gives."
+  (completing-read prompt
+                   (revu--revision-completion-table
+                    (cons "HEAD" (revu-diff-revision-names
+                                  (revu-project-root default-directory))))
+                   nil nil initial nil default))
+
 (defun revu--read-since-revision ()
-  "Prompt for the Revision `revu-diff-since' is to review the worktree against.
-Completion is over the local branches and tags, and any other Revision
-can be written instead: the prompt is a `completing-read' that requires
-no match, because git reads far more than revu can list."
-  (completing-read "Review the worktree since Revision: "
-                   (revu-diff-revision-names
-                    (revu-project-root default-directory))
-                   nil nil))
+  "Prompt for the Revision `revu-diff-since' is to review the worktree against."
+  (revu--read-revision "Review the worktree since Revision: "))
 
 (defun revu--narrowing-subject (paths)
   "Return what to say about the Narrowing PATHS in a refusal, or nothing.
@@ -1010,11 +1031,11 @@ base, with the base prompted for rather than passed, and the Review is
 the same Review -- `worktree-vs-<revision>', named for the Revision as
 it was typed.
 
-Interactively the prompt completes over the repository\\='s local branches
-and tags and takes any other Revision as free text, so `HEAD~3', an
-abbreviated id or `@{u}' can be written instead.  Nothing is offered as
-a default: a reviewer asking for everything since a point knows which
-point they mean.
+Interactively the prompt completes over HEAD and the repository\\='s
+local branches and tags and takes any other Revision as free text, so
+`HEAD~3', an abbreviated id or `@{u}' can be written instead.  Nothing
+is offered as a default: a reviewer asking for everything since a point
+knows which point they mean.
 
 NAME names the Review, and is the name derived from the Source when it
 is nothing; interactively a prefix argument asks for one.  A REVISION
@@ -1071,7 +1092,9 @@ range in git\\='s notation: `A..B' is A and B, and `A...B' is B against
 the merge-base of A and B, which the derived name gives as a short id.
 An end left out is \"HEAD\".  Any other answer is the base.  When HEAD
 is nil and no range gave one, the head is prompted for, offering
-\"HEAD\".  A BASE passed from Lisp is one Revision and is never split."
+\"HEAD\".  A BASE passed from Lisp is one Revision and is never split.
+Both prompts complete over HEAD and the local branches and tags, and the
+base prompt completes each end of a range on its own."
   (interactive (list nil nil (revu--name-argument)))
   (let* ((root (revu-project-root default-directory))
          (ends (if base
@@ -1106,10 +1129,11 @@ tomorrow as the Review of a different commit.
 Signal a `user-error' when REVISION names no commit, or names a root
 commit, which has no parent to take a range from.
 
-Interactively the prompt completes over the repository\\='s local branches
-and tags, takes any other Revision as free text and offers HEAD.  NAME
-and PATHS are what `revu-diff-range' takes: interactively a prefix
-argument asks for a name, and PATHS is never prompted for."
+Interactively the prompt completes over HEAD and the repository\\='s
+local branches and tags, takes any other Revision as free text and
+offers HEAD as the default.  NAME and PATHS are what `revu-diff-range'
+takes: interactively a prefix argument asks for a name, and PATHS is
+never prompted for."
   (interactive (list (revu--read-commit) (revu--name-argument)))
   (let* ((root (revu-project-root default-directory))
          (commit (revu--resolve root revision))
@@ -1122,23 +1146,19 @@ argument asks for a name, and PATHS is never prompted for."
                      name paths)))
 
 (defun revu--read-commit ()
-  "Prompt for the commit `revu-diff-commit' is to review, offering HEAD.
-Completion is over the local branches and tags, and requires no match."
-  (completing-read "Review commit (default HEAD): "
-                   (revu-diff-revision-names
-                    (revu-project-root default-directory))
-                   nil nil nil nil "HEAD"))
+  "Prompt for the commit `revu-diff-commit' is to review, offering HEAD."
+  (revu--read-revision "Review commit (default HEAD): " nil "HEAD"))
 
 (defun revu--read-head ()
   "Prompt for the head Revision of a range, offering HEAD."
-  (read-string "Head revision: " "HEAD"))
+  (revu--read-revision "Head revision: " "HEAD"))
 
 (defun revu--read-range (root head)
   "Prompt for the base and head Revisions `revu-diff-range' reviews.
 Return them as a list.  A range at the first prompt gives both, resolved
 in ROOT by `revu--range-ends'; anything else is the base, and the head is
 then HEAD, or prompted for when HEAD is nil."
-  (let ((answer (read-string "Base revision or range: ")))
+  (let ((answer (revu--read-revision "Base revision or range: ")))
     (or (revu--range-ends root answer)
         (list answer (or head (revu--read-head))))))
 

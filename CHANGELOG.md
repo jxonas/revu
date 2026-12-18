@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Every prompt that asks for a Revision completes: the base and head of
+  `revu-diff-range`, the tip a range Review moves to, and the Revision of
+  `revu-diff-since` and `revu-diff-commit`. Each offers `HEAD` and the
+  local branches and tags, and still takes any other Revision as typed.
+  At the base prompt each end of a range completes on its own, so
+  `main..fea` completes to `main..feature`.
 - `c` shows only what changed since the Hand-off: it hides every hunk
   unchanged since then, and `c` again shows them. A hunk that holds an
   unsettled Annotation stays, and a file with nothing left to show

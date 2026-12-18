@@ -88,7 +88,7 @@ have."
 Return the prompts it asked, in order.  A prompt past the last answer
 fails the test, so a prompt the command was to skip shows up as one."
   (let (prompts)
-    (cl-letf (((symbol-function 'read-string)
+    (cl-letf (((symbol-function 'completing-read)
                (lambda (prompt &rest _)
                  (push prompt prompts)
                  (or (pop answers)
@@ -169,8 +169,9 @@ It is not said to share no history: it has none to share."
   "A base that is no range is followed by the head prompt, offering HEAD."
   (revu-fixture-in-repo root
     (let (offered)
-      (cl-letf (((symbol-function 'read-string)
-                 (lambda (prompt &optional initial &rest _)
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (prompt _table &optional _predicate _match initial
+                                 &rest _)
                    (if (string-prefix-p "Head" prompt)
                        (progn (setq offered initial) "feature")
                      "main"))))
@@ -181,7 +182,7 @@ It is not said to share no history: it has none to share."
 (ert-deftest revu-range-command-keeps-a-head-given-from-lisp ()
   "A head passed from Lisp with no base is used, and not asked for again."
   (revu-fixture-in-repo root
-    (cl-letf (((symbol-function 'read-string)
+    (cl-letf (((symbol-function 'completing-read)
                (lambda (prompt &rest _)
                  (if (string-prefix-p "Head" prompt)
                      (ert-fail "The head was given and asked for again")
@@ -623,8 +624,8 @@ is about to be committed rather than a second one beside it."
 
 (ert-deftest revu-since-command-opens-the-worktree-against-the-revision-it-reads ()
   "`revu-diff-since' prompts for a Revision and opens the worktree against it.
-Completion offers the local branches and tags, and requires no match, so
-any Revision git reads can be written instead."
+Completion offers HEAD and the local branches and tags, and requires no
+match, so any Revision git reads can be written instead."
   (revu-fixture-in-repo root
     (let (collection require-match)
       (cl-letf (((symbol-function 'completing-read)
@@ -632,8 +633,8 @@ any Revision git reads can be written instead."
                    (setq collection table require-match match)
                    "feature")))
         (call-interactively #'revu-diff-since))
-      (should (member "feature" collection))
-      (should (member "main" collection))
+      (should (test-completion "feature" collection))
+      (should (test-completion "main" collection))
       (should-not require-match))
     (with-current-buffer "*revu: worktree-vs-feature*"
       (let ((text (revu-fixture-render)))
@@ -644,7 +645,7 @@ any Revision git reads can be written instead."
                      (revu-fixture-sidecar root "worktree-vs-feature")))
                    (revu-fixture-git-output root "rev-parse" "feature")))))
 
-(ert-deftest revu-since-command-completes-over-branches-and-tags-only ()
+(ert-deftest revu-since-command-offers-tags-but-no-remote-branches ()
   "Tags are offered beside the local branches; remote branches are not.
 A tag is what \"everything since the release\" is usually written as, and
 the refs a fetch dragged in would bury the handful being worked on."
@@ -655,9 +656,9 @@ the refs a fetch dragged in would bury the handful being worked on."
       (cl-letf (((symbol-function 'completing-read)
                  (lambda (_prompt table &rest _) (setq collection table) "v1")))
         (call-interactively #'revu-diff-since))
-      (should (member "v1" collection))
-      (should (member "feature" collection))
-      (should-not (member "origin/main" collection)))
+      (should (test-completion "v1" collection))
+      (should (test-completion "feature" collection))
+      (should-not (test-completion "origin/main" collection)))
     (should (get-buffer "*revu: worktree-vs-v1*"))))
 
 (ert-deftest revu-since-command-takes-a-revision-nothing-names ()
